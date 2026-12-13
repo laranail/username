@@ -21,6 +21,7 @@ All keys live under the flat `laranail.username.*`; the publishable file is
 | `guard.migrate.allowed` | `false` | Permits it when guarded (`LARANAIL_USERNAME_MIGRATE_ALLOWED`) |
 | `guard.migrate.environments` | `MigrationGuard::DEFAULT_ENVIRONMENTS` | Environments a guarded migrate is permitted in |
 | `on_store_error` | `'fail'` | `'fail'` = fail closed; `'degrade'` = report and pass |
+| `authkit.adapter` | `false` | `true` answers `laranail/authkit`'s username history from this package (env `LARANAIL_USERNAME_AUTHKIT`); see [the authkit recipe](recipes/authkit.md) |
 | `models` | `[]` | Models whose handles must be unique together ([availability](tools/availability.md)); empty means the framework's user model |
 | `default_profile` | `'default'` | The profile a model uses unless it overrides `usernameProfile()` |
 | `profiles.<name>.length` | `[3, 30]` | Minimum and maximum characters |

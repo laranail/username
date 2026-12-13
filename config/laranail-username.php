@@ -181,4 +181,13 @@ return [
      * worse error. 'degrade' opts into availability: the error is report()ed and the rule passes.
      */
     'on_store_error' => 'fail',
+
+    /**
+     * `laranail/authkit` integration. With the adapter on and authkit installed, authkit's username
+     * history is answered by this package's tables instead of its own `authkit_username_history`:
+     * authkit's existing rows are not read afterwards. See docs/recipes/authkit.md first.
+     */
+    'authkit' => [
+        'adapter' => env('LARANAIL_USERNAME_AUTHKIT', false),
+    ],
 ];

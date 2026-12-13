@@ -7,6 +7,12 @@ parameters:
 
     level: max
 
+    # authkit is a suggestion, not a requirement, so its two types the adapter names are read from
+    # verbatim copies that a test keeps equal to authkit's own files.
+    scanFiles:
+        - tests/Fixtures/AuthKit/UsernameHistoryInterface.php
+        - tests/Fixtures/AuthKit/UsernameChanged.php
+
     treatPhpDocTypesAsCertain: false
 
     ignoreErrors:

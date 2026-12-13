@@ -1,8 +1,8 @@
 # Using it with laranail/authkit
 
-`laranail/authkit` keeps its own username history today, behind `UsernameHistoryInterface`, in its own
+`laranail/authkit` keeps its own username history by default, behind `UsernameHistoryInterface`, in its own
 table. This package covers the same ground as a standalone, store-backed package, the way
-`laranail/password-history` does for passwords, and it can sit behind that interface.
+`laranail/password-history` does for passwords, and ships an adapter that puts it behind that interface.
 
 ## The two are not the same shape, so read this before switching
 
@@ -18,27 +18,60 @@ table. This package covers the same ground as a standalone, store-backed package
 
 The two events share a short name and live in different namespaces. Listen to one, not both.
 
-## How the interface maps
+## Switching authkit to this package
 
-```php
-final readonly class UsernameHistory implements UsernameHistoryInterface
-{
-    public function __construct(private UsernameHistoryStore $releases, private UsernameStateStore $state) {}
+The adapter ships in this package and is off until you ask for it. It needs `laranail/authkit` installed
+(this package only suggests it) and one setting:
 
-    public function rule(Authenticatable $user): ?ValidationRule { return new UsernameNotReserved($user); }
-    public function heldByAnother(string $u, Authenticatable $user): bool { return $this->releases->heldByAnother($u, $user); }
-    public function remember(Authenticatable $user, string $u): void { $this->state->usernameChanged($user, $u); }
-    public function changedAt(Authenticatable $user): ?array { return array_map(fn ($r) => $r->releasedAt, $this->releases->releases($user, 100)); }
-    public function changeAllowedAt(Authenticatable $user): ?CarbonImmutable { return $this->state->snapshot($user)->changeAllowedAt; }
-    public function forget(Authenticatable $user): void { $this->releases->forget($user); $this->state->forgetState($user); }
-}
+```dotenv
+LARANAIL_USERNAME_AUTHKIT=true
 ```
 
-That adapter is **a sketch, not shipped**: authkit's actions call `remember()` before the column
-changes and inside their own transaction, which suits `usernameChanged()`, but the cooldown there is
-read from `username_set_at`, so moving it is a decision for authkit's next release, and so is moving
-existing rows. This package changes nothing in authkit, and an application not using authkit needs
-none of this.
+With that on, `UsernameHistoryInterface` resolves to `AuthKitUsernameHistory` instead of authkit's own
+service. The provider looks for authkit once, while booting, and binds then, so it replaces authkit's
+binding whichever provider registered first. Without the setting, or without authkit, nothing is bound
+and nothing changes.
+
+```php
+// What authkit's profile action does, and what the adapter answers at each step
+$history->rule($user);                     // UsernameNotReserved($user), or null with history off
+$history->changeAllowedAt($user);          // the state row's cooldown
+$history->remember($user, $previous);      // usernameChanged($user, $previous, Chosen), in authkit's transaction
+// ... authkit writes the new column ...
+$history->heldByAnother($handle, $user);   // the reserve window, never against the asker's own handles
+$history->changedAt($user);                // the releases' instants, newest first, at most 100
+$history->forget($user);                   // archive and state row, on account deletion
+```
+
+`laranail.authkit.usernames.history` still gates it, as it gates authkit's own: off, the rule is null, the
+timeline is null, nothing is reserved and nothing is archived. `remember()` still stamps the state row,
+because authkit's cooldown works with history off and reads the moment of choosing from there.
+
+### What maps to what
+
+| authkit | here |
+|---|---|
+| a handle remembered by `remember()` | a release, with the `set_at` and origin of the handle it was |
+| the origin of a handle (authkit keeps none) | `UsernameOrigin::Chosen`: the only writer is the holder editing their profile |
+| authkit's `UsernameChanged` (ids, time) | forwarded as this package's `UsernameChanged` with origin `chosen`; no handle in either |
+| `usernames.reserve_days`, `keep`, `change_every_days` | `laranail.username.reserve_days`, `keep`, `change_every_days`; authkit's keys of those names are **not read** once the adapter is on |
+| `authkit_username_history` | `username_histories`; authkit's rows are **not read or moved** |
+
+The forwarding listener skips a model that uses `HasUsername`: its `updated` hook already dispatched this
+package's event for the same save, and a second one would alert the holder twice. For such a model the
+trait also archives on every change, so authkit's `usernames.history` flag does not stop archiving.
+
+### Before you switch
+
+- **Existing history is not carried over.** An account with no state row has no cooldown until its next
+  change, and a handle authkit already holds in its own table stops being reserved. Copy the rows into
+  `username_histories` first if that matters; there is no command for it yet.
+- **Choose one set of windows.** Configure `laranail.username.*`; the equivalent authkit keys stop mattering.
+- **Listen to one `UsernameChanged`.** The two share a short name and live in different namespaces.
+
+The contract tests keep two verbatim copies of the authkit files the adapter names, so the package suite
+runs without authkit installed; `AuthKitDriftTest` compares them with a sibling `authkit` checkout (or
+`AUTHKIT_PATH`) and fails when they differ.
 
 ---
 

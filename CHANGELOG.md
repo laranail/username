@@ -9,6 +9,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **`laranail/authkit` adapter**: `AuthKitUsernameHistory` answers authkit's `UsernameHistoryInterface` from this package's stores, and `ForwardAuthKitUsernameChanged` re-announces authkit's event as this package's `UsernameChanged` (origin `chosen`, no handle). Off by default (`LARANAIL_USERNAME_AUTHKIT`), bound once at boot only when authkit is installed, and authkit stays a `suggest`.
 - Initial release: everything an account's username needs, the counterpart of `laranail/password-history`.
   - **Policies and profiles**: a fluent `UsernameBuilder` (and the same as config) producing an immutable
     profile of length, character, reserved-word, blocked-term and pattern policies; violations carry a

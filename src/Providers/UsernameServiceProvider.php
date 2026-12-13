@@ -33,11 +33,13 @@ use Simtabi\Laranail\Username\Generation\UsernameGenerator;
 use Simtabi\Laranail\Username\Events\UsernameChangeRequired;
 use Simtabi\Laranail\Package\Tools\Database\GuardedOperation;
 use Simtabi\Laranail\Package\Tools\Listeners\GuardMigrations;
+use Simtabi\Laranail\Username\AuthKit\AuthKitUsernameHistory;
 use Simtabi\Laranail\Username\Contracts\UsernameHistoryStore;
 use Simtabi\Laranail\Username\Listeners\AlertsOnUsernameEvents;
 use Simtabi\Laranail\Username\Availability\UsernameAvailability;
 use Simtabi\Laranail\Username\Stores\EloquentUsernameHistoryStore;
 use Simtabi\Laranail\Package\Tools\Providers\PackageServiceProvider;
+use Simtabi\Laranail\Username\AuthKit\ForwardAuthKitUsernameChanged;
 use Simtabi\Laranail\Username\Http\Middleware\RequireUsernameChange;
 use Simtabi\Laranail\Username\Availability\EloquentUsernameAvailability;
 
@@ -96,6 +98,7 @@ class UsernameServiceProvider extends PackageServiceProvider
         $this->registerMiddlewareAlias();
         $this->registerAlerts();
         $this->registerApi();
+        $this->registerAuthKitAdapter();
 
         if ($this->app->runningInConsole()) {
             $this->publishes(
@@ -177,6 +180,27 @@ class UsernameServiceProvider extends PackageServiceProvider
         $events = $this->app->make(Dispatcher::class);
         $events->listen(UsernameChanged::class, [AlertsOnUsernameEvents::class, 'handleChanged']);
         $events->listen(UsernameChangeRequired::class, [AlertsOnUsernameEvents::class, 'handleRequired']);
+    }
+
+    /**
+     * Put this package behind `laranail/authkit`'s username history, when asked and when authkit is
+     * there. Capability is detected here, once; nothing else in the package looks for authkit.
+     *
+     * Off by default because switching moves where history lives: authkit's rows stay in its own
+     * table and are not read afterwards. Bound while booting so it replaces authkit's own binding
+     * whichever provider registered first.
+     */
+    private function registerAuthKitAdapter(): void
+    {
+        $contract = 'Simtabi\\Laranail\\AuthKit\\Contracts\\UsernameHistoryInterface';
+        $event = 'Simtabi\\Laranail\\AuthKit\\Events\\UsernameChanged';
+
+        if ($this->app->make(Repository::class)->get('laranail.username.authkit.adapter', false) !== true || ! interface_exists($contract)) {
+            return;
+        }
+
+        $this->app->bind($contract, AuthKitUsernameHistory::class);
+        $this->app->make(Dispatcher::class)->listen($event, [ForwardAuthKitUsernameChanged::class, 'handle']);
     }
 
     private function registerApi(): void
