@@ -59,11 +59,37 @@ the same handle in two tenants belongs to two people. `tenant_id` is also kept o
 table's unique index: NULL is not equal to NULL, so the default, non-tenant installation would accept
 unlimited duplicate rows.
 
+## Why policies are pure and availability is not
+
+A policy sees one string and answers with violations, so a form can show "too short" with no query,
+a generator can discard a candidate cheaply, and a test needs no database. Taken and reserved depend
+on other accounts, so they live in `Availability`, behind an interface, and the API reports both as
+one answer. Violations carry a code and numbers, never the candidate or a configured term, so a
+message cannot teach a user which word is on a list.
+
+## Why one builder, one profile
+
+Config arrays and code both go through `UsernameBuilder` and produce an immutable `UsernameProfile`.
+A bad pattern, an impossible length or a generated separator the profile forbids fails when the
+profile is built, not at the first candidate. A model chooses a profile by name; nothing else varies.
+
+## Why generation is a stream
+
+A style yields candidates best first and may never end. The generator fits, normalises and checks
+each one, and the attempt budget ends it. A style knows nothing of policies or availability, so a new
+style is a few lines. The randomness is an injected `Random\Randomizer`, so a test can seed it.
+
+## Why the API and alerts are off by default
+
+A package that mails people or answers anonymous availability queries unasked is a surprise. Both
+are one setting away, and the API's guest routes are an enumeration oracle by nature, so they ship
+throttled and are documented as such.
+
 ## What this package is not
 
-Not a format check (that is `laranail/validation`'s `username()` rule, with its reserved-name list),
-not a uniqueness check (`Rule::unique` and a unique index), and not a redirect service. It remembers
-who held what, and when.
+Not a replacement for a unique index (availability is a read, and two requests can race), and not a
+redirect service. Format rules live in profiles here; `laranail/validation`'s `username()` rule and
+its reserved list are used when installed rather than duplicated.
 
 ---
 

@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Simtabi\Laranail\UsernameHistory\Rules;
+namespace Simtabi\Laranail\Username\Rules;
 
 use Closure;
 use Throwable;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Validation\ValidationRule;
-use Simtabi\Laranail\UsernameHistory\Contracts\UsernameHistoryStore;
+use Simtabi\Laranail\Username\Contracts\UsernameHistoryStore;
 
 /**
  * Refuses a username another account released inside the reserve window.
@@ -43,19 +43,19 @@ final readonly class UsernameNotReserved implements ValidationRule
         try {
             $held = app(UsernameHistoryStore::class)->heldByAnother($value, $this->user);
         } catch (Throwable $exception) {
-            if (config('laranail.username-history.on_store_error') === 'degrade') {
+            if (config('laranail.username.on_store_error') === 'degrade') {
                 report($exception);
 
                 return;
             }
 
-            $fail('laranail/username-history::messages.unavailable')->translate();
+            $fail('laranail/username::messages.unavailable')->translate();
 
             return;
         }
 
         if ($held) {
-            $fail($this->message ?? 'laranail/username-history::messages.reserved')->translate();
+            $fail($this->message ?? 'laranail/username::messages.reserved')->translate();
         }
     }
 }

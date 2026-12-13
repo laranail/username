@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
-use Simtabi\Laranail\UsernameHistory\Tests\Fixtures\User;
-use Simtabi\Laranail\UsernameHistory\Tests\Fixtures\Member;
-use Simtabi\Laranail\UsernameHistory\Events\UsernameChanged;
-use Simtabi\Laranail\UsernameHistory\Support\UsernameOrigin;
-use Simtabi\Laranail\UsernameHistory\Tests\Fixtures\ThrowingStore;
-use Simtabi\Laranail\UsernameHistory\Contracts\UsernameHistoryStore;
+use Simtabi\Laranail\Username\Tests\Fixtures\User;
+use Simtabi\Laranail\Username\Tests\Fixtures\Member;
+use Simtabi\Laranail\Username\Events\UsernameChanged;
+use Simtabi\Laranail\Username\Support\UsernameOrigin;
+use Simtabi\Laranail\Username\Tests\Fixtures\ThrowingStore;
+use Simtabi\Laranail\Username\Contracts\UsernameHistoryStore;
 
 beforeEach(function (): void {
-    config()->set('laranail.username-history.reserve_days', 0);
+    config()->set('laranail.username.reserve_days', 0);
 });
 
 function account(string $username = 'ama'): User
@@ -137,7 +137,7 @@ it('lists releases newest first, with their times', function (): void {
 });
 
 it('keeps only the newest keep-N releases when nothing is reserved', function (): void {
-    config()->set('laranail.username-history.keep', 2);
+    config()->set('laranail.username.keep', 2);
     $user = account('a1');
 
     foreach (['a2', 'a3', 'a4', 'a5'] as $next) {

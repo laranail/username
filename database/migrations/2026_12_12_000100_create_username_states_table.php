@@ -58,14 +58,14 @@ return new #[Destructive(consequence: 'this drops the username state, including 
 
     private function table(): string
     {
-        $table = config('laranail.username-history.states_table', 'username_states');
+        $table = config('laranail.username.states_table', 'username_states');
 
         return is_string($table) ? $table : 'username_states';
     }
 
     private function connection(): ?string
     {
-        $connection = config('laranail.username-history.connection');
+        $connection = config('laranail.username.connection');
 
         return is_string($connection) ? $connection : null;
     }

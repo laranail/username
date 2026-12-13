@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Simtabi\Laranail\UsernameHistory\Events;
+namespace Simtabi\Laranail\Username\Events;
 
 use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 

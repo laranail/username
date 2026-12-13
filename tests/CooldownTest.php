@@ -3,18 +3,18 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Validator;
-use Simtabi\Laranail\UsernameHistory\Tests\Fixtures\User;
-use Simtabi\Laranail\UsernameHistory\Support\UsernameOrigin;
-use Simtabi\Laranail\UsernameHistory\Rules\UsernameChangeAllowed;
-use Simtabi\Laranail\UsernameHistory\Exceptions\UsernameChangeRefused;
+use Simtabi\Laranail\Username\Tests\Fixtures\User;
+use Simtabi\Laranail\Username\Support\UsernameOrigin;
+use Simtabi\Laranail\Username\Rules\UsernameChangeAllowed;
+use Simtabi\Laranail\Username\Exceptions\UsernameChangeRefused;
 
 beforeEach(function (): void {
-    config()->set('laranail.username-history.reserve_days', 0);
-    config()->set('laranail.username-history.change_every_days', 7);
+    config()->set('laranail.username.reserve_days', 0);
+    config()->set('laranail.username.change_every_days', 7);
 });
 
 it('allows a change at any time when no cooldown is configured', function (): void {
-    config()->set('laranail.username-history.change_every_days', 0);
+    config()->set('laranail.username.change_every_days', 0);
     $user = User::create(['email' => 'a@example.com', 'username' => 'ama']);
 
     $user->changeUsername('kofi');

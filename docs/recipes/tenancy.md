@@ -5,9 +5,9 @@ The default stores NULL, so a non-tenant application behaves exactly as if `tena
 ## Single database, a column on the user
 
 ```php
-// config/laranail-username-history.php
+// config/laranail-username.php
 'tenancy' => [
-    'resolver'    => Simtabi\Laranail\UsernameHistory\Tenancy\UserColumnTenantResolver::class,
+    'resolver'    => Simtabi\Laranail\Username\Tenancy\UserColumnTenantResolver::class,
     'user_column' => 'tenant_id',
 ],
 ```

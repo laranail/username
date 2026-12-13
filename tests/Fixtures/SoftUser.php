@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Simtabi\Laranail\UsernameHistory\Tests\Fixtures;
+namespace Simtabi\Laranail\Username\Tests\Fixtures;
 
 use Illuminate\Database\Eloquent\SoftDeletes;
 

@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Simtabi\Laranail\UsernameHistory\Tenancy;
+namespace Simtabi\Laranail\Username\Tenancy;
 
 use Illuminate\Contracts\Auth\Authenticatable;
-use Simtabi\Laranail\UsernameHistory\Contracts\TenantResolver;
+use Simtabi\Laranail\Username\Contracts\TenantResolver;
 
 /**
  * The default. Stores NULL, so a non-tenant application behaves exactly as it did before

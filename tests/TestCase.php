@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Simtabi\Laranail\UsernameHistory\Tests;
+namespace Simtabi\Laranail\Username\Tests;
 
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Database\Schema\Blueprint;
 use Orchestra\Testbench\TestCase as Orchestra;
-use Simtabi\Laranail\UsernameHistory\Tests\Fixtures\User;
-use Simtabi\Laranail\UsernameHistory\Providers\UsernameHistoryServiceProvider;
+use Simtabi\Laranail\Username\Tests\Fixtures\User;
+use Simtabi\Laranail\Username\Providers\UsernameServiceProvider;
 
 abstract class TestCase extends Orchestra
 {
@@ -26,6 +26,7 @@ abstract class TestCase extends Orchestra
 
         Schema::create('users', function (Blueprint $table): void {
             $table->id();
+            $table->string('name')->nullable();
             $table->string('email');
             $table->string('username')->nullable();
             $table->string('password')->nullable();
@@ -61,7 +62,7 @@ abstract class TestCase extends Orchestra
 
     protected function getPackageProviders($app): array
     {
-        return [UsernameHistoryServiceProvider::class];
+        return [UsernameServiceProvider::class];
     }
 
     protected function defineEnvironment($app): void
@@ -70,6 +71,13 @@ abstract class TestCase extends Orchestra
         $app['config']->set('database.connections.testing', $this->connectionConfig());
         // The package reads the application's own user model from the framework's auth config.
         $app['config']->set('auth.providers.users.model', User::class);
+        // The API and the alerts are off by default; the suite turns them on so their routes and
+        // listeners exist. A test asserts the shipped defaults separately.
+        $app['config']->set('laranail.username.api.enabled', true);
+        $app['config']->set('laranail.username.alerts.enabled', true);
+        // No channel by default: the suite has no mail transport or notifications table. The
+        // alert tests fake the dispatcher and name a channel.
+        $app['config']->set('laranail.username.alerts.channels', []);
     }
 
     /**

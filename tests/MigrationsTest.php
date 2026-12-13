@@ -5,7 +5,7 @@ declare(strict_types=1);
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Database\QueryException;
-use Simtabi\Laranail\UsernameHistory\Tests\TestCase;
+use Simtabi\Laranail\Username\Tests\TestCase;
 
 /**
  * The schema, on whatever driver the suite is pointed at.

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Simtabi\Laranail\UsernameHistory\Http\Middleware;
+namespace Simtabi\Laranail\Username\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
@@ -32,7 +32,7 @@ final class RequireUsernameChange
             return $next($request);
         }
 
-        $route = config('laranail.username-history.change_required.redirect_route');
+        $route = config('laranail.username.change_required.redirect_route');
 
         if (is_string($route) && $route !== '') {
             if ($request->routeIs($route, $route . '.*')) {
@@ -44,6 +44,6 @@ final class RequireUsernameChange
             }
         }
 
-        abort(428, __('laranail/username-history::messages.change_required'));
+        abort(428, __('laranail/username::messages.change_required'));
     }
 }

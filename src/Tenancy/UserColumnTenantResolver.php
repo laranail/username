@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Simtabi\Laranail\UsernameHistory\Tenancy;
+namespace Simtabi\Laranail\Username\Tenancy;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Contracts\Auth\Authenticatable;
-use Simtabi\Laranail\UsernameHistory\Contracts\TenantResolver;
+use Simtabi\Laranail\Username\Contracts\TenantResolver;
 
 /**
  * Single-database tenancy: read the tenant off the user model's own column, `tenant_id` by default.
@@ -23,7 +23,7 @@ final class UserColumnTenantResolver implements TenantResolver
             return null;
         }
 
-        $column = config('laranail.username-history.tenancy.user_column', 'tenant_id');
+        $column = config('laranail.username.tenancy.user_column', 'tenant_id');
         $column = is_string($column) && $column !== '' ? $column : 'tenant_id';
 
         $value = $user->getAttribute($column);

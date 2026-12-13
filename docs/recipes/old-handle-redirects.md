@@ -27,7 +27,7 @@ Two cautions, both about the reserve window:
   account takes the handle after the window the link goes to them, not back to the old holder.
 - **Redirecting a reserved handle is the point of the window; redirecting forever is not.** A redirect
   that outlives the window sends a visitor who followed an old link to a stranger's profile. Bound it
-  with `releasedSince(now()->subDays(config('laranail.username-history.reserve_days')))`.
+  with `releasedSince(now()->subDays(config('laranail.username.reserve_days')))`.
 
 ---
 

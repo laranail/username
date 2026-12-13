@@ -3,9 +3,8 @@
 declare(strict_types=1);
 
 /*
- * Namespaced `laranail/username-history::`, so publishing lands in
- * lang/vendor/laranail-username-history. No message says WHICH account released a handle: the rule
- * is not an oracle for who used to be who.
+ * Namespaced `laranail/username::`, so publishing lands in lang/vendor/laranail/username. No message
+ * says WHICH account released a handle: the rule answers "unavailable", never "taken by".
  */
 return [
     'reserved'        => 'The :attribute is not available right now. Choose another.',

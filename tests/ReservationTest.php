@@ -3,12 +3,12 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Validator;
-use Simtabi\Laranail\UsernameHistory\Tests\Fixtures\User;
-use Simtabi\Laranail\UsernameHistory\Support\UsernameOrigin;
-use Simtabi\Laranail\UsernameHistory\Rules\UsernameNotReserved;
-use Simtabi\Laranail\UsernameHistory\Tests\Fixtures\ThrowingStore;
-use Simtabi\Laranail\UsernameHistory\Contracts\UsernameHistoryStore;
-use Simtabi\Laranail\UsernameHistory\Exceptions\UsernameChangeRefused;
+use Simtabi\Laranail\Username\Tests\Fixtures\User;
+use Simtabi\Laranail\Username\Support\UsernameOrigin;
+use Simtabi\Laranail\Username\Rules\UsernameNotReserved;
+use Simtabi\Laranail\Username\Tests\Fixtures\ThrowingStore;
+use Simtabi\Laranail\Username\Contracts\UsernameHistoryStore;
+use Simtabi\Laranail\Username\Exceptions\UsernameChangeRefused;
 
 /** An account that released `ama` just now. */
 function releaser(): User
@@ -42,7 +42,7 @@ it('refuses another account too, and lets the releaser take their own handle bac
 });
 
 it('releases the handle once the window has passed', function (): void {
-    config()->set('laranail.username-history.reserve_days', 30);
+    config()->set('laranail.username.reserve_days', 30);
     releaser();
 
     $this->travel(29)->days();
@@ -53,7 +53,7 @@ it('releases the handle once the window has passed', function (): void {
 });
 
 it('reserves nothing when the window is zero', function (): void {
-    config()->set('laranail.username-history.reserve_days', 0);
+    config()->set('laranail.username.reserve_days', 0);
     releaser();
 
     expect(passes('ama'))->toBeTrue();
@@ -70,8 +70,8 @@ it('never says which account released the handle', function (): void {
 });
 
 it('keeps the window apart per tenant', function (): void {
-    config()->set('laranail.username-history.tenancy.resolver', Simtabi\Laranail\UsernameHistory\Tenancy\UserColumnTenantResolver::class);
-    app()->forgetInstance(Simtabi\Laranail\UsernameHistory\Contracts\TenantResolver::class);
+    config()->set('laranail.username.tenancy.resolver', Simtabi\Laranail\Username\Tenancy\UserColumnTenantResolver::class);
+    app()->forgetInstance(Simtabi\Laranail\Username\Contracts\TenantResolver::class);
     app()->forgetInstance(UsernameHistoryStore::class);
 
     $acme = User::create(['email' => 'a@example.com', 'username' => 'ama', 'tenant_id' => 'acme']);
@@ -89,7 +89,7 @@ it('fails closed when the store errors, unless told to degrade', function (): vo
 
     expect(passes('ama'))->toBeFalse();
 
-    config()->set('laranail.username-history.on_store_error', 'degrade');
+    config()->set('laranail.username.on_store_error', 'degrade');
 
     expect(passes('ama'))->toBeTrue();
 });

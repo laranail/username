@@ -2,15 +2,16 @@
 
 declare(strict_types=1);
 
-namespace Simtabi\Laranail\UsernameHistory\Tests\Fixtures;
+namespace Simtabi\Laranail\Username\Tests\Fixtures;
 
 use Illuminate\Foundation\Auth\User as Authenticatable;
-use Simtabi\Laranail\UsernameHistory\Concerns\HasUsernameHistory;
+use Simtabi\Laranail\Username\Concerns\HasUsername;
+use Simtabi\Laranail\Username\Contracts\UsernameHolder;
 
 /** A second authenticatable whose username lives in `handle`: proves the column is the model's say. */
-class Member extends Authenticatable
+class Member extends Authenticatable implements UsernameHolder
 {
-    use HasUsernameHistory;
+    use HasUsername;
 
     protected $table = 'members';
 

@@ -4,7 +4,7 @@ Holds an account whose rename has been forced at the form that satisfies it, the
 change is held at the password form.
 
 ```php
-use Simtabi\Laranail\UsernameHistory\Http\Middleware\RequireUsernameChange;
+use Simtabi\Laranail\Username\Http\Middleware\RequireUsernameChange;
 
 Route::middleware(['auth', RequireUsernameChange::class])->group(function (): void {
     Route::get('/dashboard', ...);
@@ -14,7 +14,7 @@ Route::middleware(['auth', RequireUsernameChange::class])->group(function (): vo
 ```
 
 ```php
-// config/laranail-username-history.php
+// config/laranail-username.php
 'change_required' => ['redirect_route' => 'account.username'],
 ```
 

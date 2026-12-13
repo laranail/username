@@ -96,11 +96,11 @@ it('says what it refused, where, and how to allow it', function (): void {
         return true;
     };
 
-    expect($fire)->toThrow(MigrationRefused::class, 'laranail/username-history')
+    expect($fire)->toThrow(MigrationRefused::class, 'laranail/username')
         ->and($fire)->toThrow(MigrationRefused::class, pathinfo($name, PATHINFO_FILENAME))
         ->and($fire)->toThrow(MigrationRefused::class, 'production')
         // The variable operators already set, unchanged by the move to the shared guard.
-        ->and($fire)->toThrow(MigrationRefused::class, 'LARANAIL_USERNAME_HISTORY_ROLLBACK_ALLOWED');
+        ->and($fire)->toThrow(MigrationRefused::class, 'LARANAIL_USERNAME_ROLLBACK_ALLOWED');
 });
 
 it('lets an operator who means it through, from configuration rather than the environment file', function (): void {
@@ -108,9 +108,9 @@ it('lets an operator who means it through, from configuration rather than the en
 
     // config(), not env(): `config:cache` is routine on exactly these servers, and env() reads
     // null once the configuration is cached -- which would shut the hatch when it is needed.
-    config()->set('laranail.username-history.guard.rollback.allowed', true);
+    config()->set('laranail.username.guard.rollback.allowed', true);
 
-    expect(getenv('LARANAIL_USERNAME_HISTORY_ROLLBACK_ALLOWED'))->toBeFalse();
+    expect(getenv('LARANAIL_USERNAME_ROLLBACK_ALLOWED'))->toBeFalse();
 
     // And the rollback really does proceed, rather than merely not throwing.
     Artisan::call('migrate:rollback', ['--force' => true]);

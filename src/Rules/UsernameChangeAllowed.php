@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Simtabi\Laranail\UsernameHistory\Rules;
+namespace Simtabi\Laranail\Username\Rules;
 
 use Closure;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Simtabi\Laranail\Username\Support\Username;
 use Illuminate\Contracts\Validation\ValidationRule;
-use Simtabi\Laranail\UsernameHistory\Support\Username;
-use Simtabi\Laranail\UsernameHistory\Contracts\UsernameStateStore;
+use Simtabi\Laranail\Username\Contracts\UsernameStateStore;
 
 /**
  * Refuses a username change made sooner than `change_every_days` allows.
@@ -37,7 +37,7 @@ final readonly class UsernameChangeAllowed implements ValidationRule
         $allowedAt = app(UsernameStateStore::class)->snapshot($this->user)->changeAllowedAt;
 
         if ($allowedAt !== null) {
-            $fail($this->message ?? 'laranail/username-history::messages.too_soon')
+            $fail($this->message ?? 'laranail/username::messages.too_soon')
                 ->translate(['date' => $allowedAt->diffForHumans()]);
         }
     }

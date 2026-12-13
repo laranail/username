@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Support\Facades\Validator;
 use Simtabi\Laranail\Validation\FluentRule;
-use Simtabi\Laranail\UsernameHistory\Tests\Fixtures\User;
+use Simtabi\Laranail\Username\Tests\Fixtures\User;
 use Simtabi\Laranail\Validation\Builder\Nodes\UsernameRule;
 
 /**
@@ -17,7 +17,7 @@ beforeEach(function (): void {
         $this->markTestSkipped('laranail/validation not installed');
     }
 
-    config()->set('laranail.username-history.reserve_days', 30);
+    config()->set('laranail.username.reserve_days', 30);
 });
 
 it('teaches username() both macros', function (): void {
@@ -41,7 +41,7 @@ it('refuses a released handle through the fluent chain, end to end', function ()
 });
 
 it('enforces the cooldown through the fluent chain', function (): void {
-    config()->set('laranail.username-history.change_every_days', 7);
+    config()->set('laranail.username.change_every_days', 7);
     $user = User::create(['email' => 'a@example.com', 'username' => 'ama']);
 
     $rules = ['username' => [FluentRule::username()->required()->changeable($user)]];

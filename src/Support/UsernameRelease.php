@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Simtabi\Laranail\UsernameHistory\Support;
+namespace Simtabi\Laranail\Username\Support;
 
 use Carbon\CarbonImmutable;
 

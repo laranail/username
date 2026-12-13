@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Simtabi\Laranail\UsernameHistory\Contracts;
+namespace Simtabi\Laranail\Username\Contracts;
 
 use Illuminate\Contracts\Auth\Authenticatable;
-use Simtabi\Laranail\UsernameHistory\Support\UsernameRelease;
+use Simtabi\Laranail\Username\Support\UsernameRelease;
 
 /**
  * The injectable seam between the rules and wherever released usernames live. An application with

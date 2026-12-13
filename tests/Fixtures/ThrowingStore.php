@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Simtabi\Laranail\UsernameHistory\Tests\Fixtures;
+namespace Simtabi\Laranail\Username\Tests\Fixtures;
 
 use RuntimeException;
 use Illuminate\Contracts\Auth\Authenticatable;
-use Simtabi\Laranail\UsernameHistory\Contracts\UsernameHistoryStore;
+use Simtabi\Laranail\Username\Contracts\UsernameHistoryStore;
 
 /** A store whose every call fails, to prove what the rules and the atomic path do when it does. */
 final class ThrowingStore implements UsernameHistoryStore

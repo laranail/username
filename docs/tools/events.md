@@ -12,6 +12,13 @@ Everything the package reacts to, and the one thing it announces.
 | validation | the rules and the `laranail/validation` macros | refuses a reserved handle, a change made too soon |
 | middleware | `RequireUsernameChange` | holds a flagged account at the rename form |
 
+## The other two events
+
+| Event | Fields | When |
+|---|---|---|
+| `UsernameChangeRequired` | `userType`, `userId` | `requireUsernameChange()` newly flags an account; after commit; never says why |
+| `UsernameGenerated` | `profile`, `style` | a handle was generated; carries no handle |
+
 ## `UsernameChanged`
 
 ```php

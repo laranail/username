@@ -16,10 +16,10 @@ intended.
 Outside those environments a rollback throws `MigrationRefused` before anything is dropped. The
 refusal names the migration, the environment, what would be lost and how to allow it:
 
-> `laranail/username-history refuses to <migration> during a rollback in the "production"
+> `laranail/username refuses to <migration> during a rollback in the "production"
 > environment: this drops the username state, including every forced-change flag and cooldown, and
 > the rows do not come back with the schema. Run it in local/localhost/dev/..., or set
-> laranail.username-history.guard.rollback.allowed (LARANAIL_USERNAME_HISTORY_ROLLBACK_ALLOWED=true)
+> laranail.username.guard.rollback.allowed (LARANAIL_USERNAME_ROLLBACK_ALLOWED=true)
 > if it really is intended. Take a backup first.`
 
 The permitted environments are `MigrationGuard::DEFAULT_ENVIRONMENTS` in `laranail/package-tools`:
@@ -33,7 +33,7 @@ depend on a line a future migration could forget.
 ## Allowing it
 
 ```dotenv
-LARANAIL_USERNAME_HISTORY_ROLLBACK_ALLOWED=true
+LARANAIL_USERNAME_ROLLBACK_ALLOWED=true
 ```
 
 The value is read with `config()`, never `env()`, so `config:cache` cannot shut the hatch. A destructive

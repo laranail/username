@@ -1,0 +1,184 @@
+<?php
+
+declare(strict_types=1);
+use Simtabi\Laranail\Username\Tenancy\NullTenantResolver;
+use Simtabi\Laranail\Package\Tools\Database\MigrationGuard;
+
+/*
+ * Read under the flat `laranail.username.*` key, per the org config convention; the file
+ * is prefixed so `vendor:publish` cannot clobber an application's own config.
+ *
+ * Which column holds the username is not configured here: the model answers it through
+ * `usernameColumn()` on the trait, which defaults to `username`.
+ */
+return [
+
+    // How many released usernames to remember per account. Releases still inside the reserve
+    // window are never pruned, whatever this says.
+    'keep' => (int) env('LARANAIL_USERNAME_KEEP', 10),
+
+    // Days a released username is refused to every other account. 0 reserves nothing: the handle
+    // is available the moment it is released.
+    'reserve_days' => (int) env('LARANAIL_USERNAME_RESERVE_DAYS', 30),
+
+    // Days between one holder-chosen change and the next. 0 allows changes at any time. An
+    // administrator's rename ignores it.
+    'change_every_days' => (int) env('LARANAIL_USERNAME_CHANGE_EVERY_DAYS', 0),
+
+    /*
+     * Models whose usernames must be unique together, for the availability check. Empty means the
+     * framework's own user model (`auth.providers.users.model`). Each must use `HasUsername`.
+     */
+    'models' => [],
+
+    // The profile a model uses unless its `usernameProfile()` names another.
+    'default_profile' => 'default',
+
+    /*
+     * Named username standards. Every key is optional and the shown values are the defaults.
+     *
+     *   length              [min, max], counted in characters
+     *   separators          characters allowed between letters and digits; '' allows none
+     *   lowercase           store the handle lowercased
+     *   start_with_letter   must open with a letter
+     *   allow_numeric_only  allow a handle made only of digits
+     *   unicode             allow letters from any script (off: ASCII only, which blocks lookalikes)
+     *   reserve_names       also refuse everything in `reserved` below
+     *   reserved            names this profile alone refuses
+     *   blocked_terms       refused anywhere inside a handle; the package ships none
+     *   forbidden_patterns  regular expressions, with delimiters, that refuse a match
+     *   style               how a handle is generated: name, email, words, random, or a registered one
+     *   separator           what generated handles join words with; must be an allowed separator
+     *
+     * An application can also define one in code: `app(ProfileRegistry::class)->define(...)`.
+     */
+    'profiles' => [
+        'default' => [
+            'length'             => [3, 30],
+            'separators'         => '._-',
+            'lowercase'          => true,
+            'start_with_letter'  => true,
+            'allow_numeric_only' => false,
+            'unicode'            => false,
+            'reserve_names'      => true,
+            'reserved'           => [],
+            'blocked_terms'      => [],
+            'forbidden_patterns' => [],
+            'style'              => 'name',
+            'separator'          => '.',
+        ],
+    ],
+
+    /*
+     * Names every profile with `reserve_names` refuses. These are names that break something
+     * concrete (impersonation, route collisions), not names that are merely undesirable. With
+     * `laranail/validation` installed its reserved list is added too, unless this is switched off.
+     */
+    'reserved' => [
+        'use_validation_list' => true,
+        'names'               => [
+            'admin', 'administrator', 'root', 'system', 'support', 'help', 'security', 'staff',
+            'moderator', 'mod', 'owner', 'official', 'api', 'www', 'mail', 'postmaster',
+            'webmaster', 'noreply', 'abuse', 'null', 'undefined', 'me', 'login', 'logout',
+            'register', 'signup', 'settings', 'account', 'billing',
+        ],
+    ],
+
+    'generation' => [
+        // How many candidates one generate() or suggest() tries before giving up.
+        'max_attempts' => 25,
+
+        // Give an account created with no username a generated one. A model can override this
+        // with `generatesUsername()`.
+        'on_create' => false,
+    ],
+
+    /*
+     * Alerts to the account holder, queued after commit. Off by default: a package should not send
+     * mail unasked. `origins` limits which changes alert (chosen, generated, admin); an admin
+     * rename is the one a holder most needs to hear about.
+     */
+    'alerts' => [
+        'enabled'  => env('LARANAIL_USERNAME_ALERTS', false),
+        'channels' => ['mail', 'database'],
+        'origins'  => ['chosen', 'admin'],
+    ],
+
+    /*
+     * The REST API: availability and suggestions for a guest, and the signed-in account's own
+     * username (read, change, history). Off by default. Routes are named `laranail-username.*`.
+     * The account model must implement `Contracts\UsernameHolder` to use the `me` routes.
+     *
+     * `guest_middleware` answers anyone, so keep its throttle tight: availability is an
+     * enumeration oracle by nature. Taken and reserved are never told apart.
+     */
+    'api' => [
+        'enabled'          => env('LARANAIL_USERNAME_API', false),
+        'prefix'           => 'api/username',
+        'guest_middleware' => ['api', 'throttle:20,1'],
+        'middleware'       => ['api', 'auth'],
+    ],
+
+    'table' => 'username_histories',
+
+    // The per-account facts: when the current username was set, where it came from, and whether a
+    // change has been forced. One row per authenticatable.
+    'states_table' => 'username_states',
+
+    // One connection for BOTH tables, deliberately: a username change writes the archive row and
+    // the state row in one transaction, and two configurable connections make that impossible.
+    'connection' => null,
+
+    /*
+     * Multi-tenancy. The default stores NULL, so a non-tenant application behaves exactly as if
+     * `tenant_id` did not exist.
+     *
+     * Unlike the purge and the prune sweep, the reserve window IS scoped by tenant: the same
+     * handle in two tenants belongs to two people, so a release in one must not block the other.
+     * The tenant is resolved at write time and stamped on the row; the account's own queries stay
+     * keyed on (user_type, user_id), so a purge months later finds every row in any tenancy
+     * context.
+     */
+    'tenancy' => [
+        'resolver'    => NullTenantResolver::class,
+        'user_column' => 'tenant_id',
+    ],
+
+    /*
+     * Where RequireUsernameChange sends a browser whose account has a forced change pending: a
+     * route name, or null to answer 428 for every request. JSON requests always get the 428.
+     */
+    'change_required' => [
+        'redirect_route' => null,
+    ],
+
+    /*
+     * The migration guard. These migrations' down() methods drop every released username and clear
+     * every forced-change flag, and the rows do not come back with the schema, so a rollback is
+     * refused outside the environments that rebuild their schema, unless `allowed` is true.
+     *
+     * `allowed` is read with config(), never env(), so `config:cache` cannot shut the hatch.
+     * staging, uat and qa are never in the default list: they are shared and hold data nobody can
+     * rebuild.
+     */
+    'guard' => [
+        'rollback' => [
+            'guarded'      => true,
+            'allowed'      => env('LARANAIL_USERNAME_ROLLBACK_ALLOWED', false),
+            'environments' => MigrationGuard::DEFAULT_ENVIRONMENTS,
+        ],
+
+        'migrate' => [
+            'guarded'      => env('LARANAIL_USERNAME_MIGRATE_GUARDED', false),
+            'allowed'      => env('LARANAIL_USERNAME_MIGRATE_ALLOWED', false),
+            'environments' => MigrationGuard::DEFAULT_ENVIRONMENTS,
+        ],
+    ],
+
+    /*
+     * What the reserve rule does when the history store itself errors. 'fail' (default) FAILS
+     * CLOSED: handing out a handle somebody just released because a table was unreachable is the
+     * worse error. 'degrade' opts into availability: the error is report()ed and the rule passes.
+     */
+    'on_store_error' => 'fail',
+];

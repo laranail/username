@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Simtabi\Laranail\UsernameHistory\Models;
+namespace Simtabi\Laranail\Username\Models;
 
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Builder;
+use Simtabi\Laranail\Username\Support\Username;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
-use Simtabi\Laranail\UsernameHistory\Support\Username;
 
 /**
  * One released username: a handle an account has stopped using.
@@ -36,14 +36,14 @@ class UsernameHistory extends Model
 
     public function getTable(): string
     {
-        $table = config('laranail.username-history.table', 'username_histories');
+        $table = config('laranail.username.table', 'username_histories');
 
         return is_string($table) ? $table : 'username_histories';
     }
 
     public function getConnectionName(): ?string
     {
-        $connection = config('laranail.username-history.connection');
+        $connection = config('laranail.username.connection');
 
         return is_string($connection) ? $connection : parent::getConnectionName();
     }

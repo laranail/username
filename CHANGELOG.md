@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to `laranail/username-history` are documented in this file.
+All notable changes to `laranail/username` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
@@ -9,8 +9,20 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- Initial release: track an account's username changes, the counterpart of `laranail/password-history`.
-  - **`HasUsernameHistory`**, the whole integration: tracks the model's own `created`, `updated` and
+- Initial release: everything an account's username needs, the counterpart of `laranail/password-history`.
+  - **Policies and profiles**: a fluent `UsernameBuilder` (and the same as config) producing an immutable
+    profile of length, character, reserved-word, blocked-term and pattern policies; violations carry a
+    code and never a candidate or a configured term.
+  - **Generation**: `name`, `email`, `words` and `random` styles, custom styles through `StyleRegistry`,
+    an injected `Randomizer`, generate-on-create recorded with the `Generated` origin.
+  - **Availability**: `UsernameManager::check()` reads taken (soft-deleted included) and reserved,
+    and never counts the asking account against itself.
+  - **Hooks** (`beforeChange` may veto, `afterChange`, `afterGenerate`), **events**
+    (`UsernameChangeRequired`, `UsernameGenerated` beside `UsernameChanged`) and queued **alerts**.
+  - **REST API**, off by default: availability and suggestions for guests, the account's own username
+    and history behind authentication; routes named `laranail-username.*`.
+  - History and tracking:
+  - **`HasUsername`**, the whole integration: tracks the model's own `created`, `updated` and
     `deleted` events, exposes `usernameHistory()` (morph-many) and `usernameState()` (morph-one),
     and answers `previousUsernames()`, `usernameChangedAt()`, `usernameSnapshot()`, `hasHeldUsername()`
     and `changeUsername()`, the atomic path that also enforces the cooldown and the reserve window.
@@ -24,6 +36,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   - **Rules**: `UsernameNotReserved` and `UsernameChangeAllowed`, with `->notReserved()` and
     `->changeable()` macros on `laranail/validation`'s `username()` builder when it is installed.
   - **`UsernameChanged`**, dispatched after commit and carrying no handle; **`RequireUsernameChange`**
-    middleware for a forced rename; the `laranail::username-history.prune` command.
+    middleware for a forced rename; the `laranail::username.prune` command.
   - **Swappable stores** behind `UsernameHistoryStore` and `UsernameStateStore`, a `TenantResolver`
     seam, and the shared migration guard on both migrations' `down()`.

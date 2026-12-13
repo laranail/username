@@ -2,14 +2,19 @@
 
 One trait, and every change to a username is tracked from then on.
 
+> The package does more than track: policies, generation, availability, hooks, alerts and an API.
+> This page covers the trait; start with [Policies and the builder](tools/policies-and-builder.md)
+> for the rest.
+
 ## 1. The trait
 
 ```php
-use Simtabi\Laranail\UsernameHistory\Concerns\HasUsernameHistory;
+use Simtabi\Laranail\Username\Concerns\HasUsername;
+use Simtabi\Laranail\Username\Contracts\UsernameHolder;
 
-class User extends Authenticatable
+class User extends Authenticatable implements UsernameHolder
 {
-    use HasUsernameHistory;
+    use HasUsername;
 }
 ```
 
@@ -39,8 +44,8 @@ seen. Use `changeUsername()`.
 ## 3. Change a username: `changeUsername()`
 
 ```php
-use Simtabi\Laranail\UsernameHistory\Exceptions\UsernameChangeRefused;
-use Simtabi\Laranail\UsernameHistory\Support\UsernameOrigin;
+use Simtabi\Laranail\Username\Exceptions\UsernameChangeRefused;
+use Simtabi\Laranail\Username\Support\UsernameOrigin;
 
 try {
     $user->changeUsername($validated['username']);
@@ -59,8 +64,8 @@ skips both checks, because a moderation rename is not the holder choosing, and i
 ## 4. Validate on the way in
 
 ```php
-use Simtabi\Laranail\UsernameHistory\Rules\UsernameChangeAllowed;
-use Simtabi\Laranail\UsernameHistory\Rules\UsernameNotReserved;
+use Simtabi\Laranail\Username\Rules\UsernameChangeAllowed;
+use Simtabi\Laranail\Username\Rules\UsernameNotReserved;
 
 // Registration: nobody has an earlier handle to take back.
 'username' => ['required', 'unique:users', new UsernameNotReserved],

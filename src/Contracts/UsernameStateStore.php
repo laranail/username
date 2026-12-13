@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Simtabi\Laranail\UsernameHistory\Contracts;
+namespace Simtabi\Laranail\Username\Contracts;
 
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Auth\Authenticatable;
-use Simtabi\Laranail\UsernameHistory\Support\UsernameOrigin;
-use Simtabi\Laranail\UsernameHistory\Support\UsernameSnapshot;
+use Simtabi\Laranail\Username\Support\UsernameOrigin;
+use Simtabi\Laranail\Username\Support\UsernameSnapshot;
 
 /**
  * The per-account username facts: when the current username was set, where it came from, whether a

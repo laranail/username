@@ -1,12 +1,12 @@
-# `laranail::username-history.prune`
+# `laranail::username.prune`
 
 Keep-N pruning as a schedulable command.
 
 ```bash
-php artisan laranail::username-history.prune
-php artisan laranail::username-history.prune --keep=3
-php artisan laranail::username-history.prune --user=42
-php artisan laranail::username-history.prune --model='App\Models\Member'
+php artisan laranail::username.prune
+php artisan laranail::username.prune --keep=3
+php artisan laranail::username.prune --user=42
+php artisan laranail::username.prune --model='App\Models\Member'
 ```
 
 The store already prunes inline on every release, so this is the sweep for history written before the
@@ -19,7 +19,7 @@ keeps all five until it has passed. With `reserve_days = 0` nothing is reserved 
 The model is the application's own (`auth.providers.users.model`) unless `--model` says otherwise.
 
 ```php
-$schedule->command('laranail::username-history.prune')->weekly();
+$schedule->command('laranail::username.prune')->weekly();
 ```
 
 ---

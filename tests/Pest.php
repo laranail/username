@@ -2,6 +2,6 @@
 
 declare(strict_types=1);
 
-use Simtabi\Laranail\UsernameHistory\Tests\TestCase;
+use Simtabi\Laranail\Username\Tests\TestCase;
 
 uses(TestCase::class)->in(__DIR__);

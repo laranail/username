@@ -40,5 +40,18 @@ parameters:
         # depends on which laranail/validation line the dual dev range
         # resolved, so the ignore must tolerate absence.
         - identifier: method.notFound
-          path: src/Providers/UsernameHistoryServiceProvider.php
+          path: src/Providers/UsernameServiceProvider.php
           reportUnmatched: false
+        # The one raw fragment in the package: `lower(<column>)`, so a handle compares without
+        # regard to case on every driver. The column comes from the model's own `usernameColumn()`
+        # through the connection grammar's identifier quoting, and the candidate is a bound value,
+        # so nothing user-supplied reaches the SQL text. A literal-string type cannot express a
+        # grammar-quoted identifier.
+        - identifier: argument.type
+          path: src/Availability/EloquentUsernameAvailability.php
+          count: 1
+        # One test builds a model that uses the trait without the contract on purpose, to prove the
+        # boot-time refusal; the static check it trips is the same rule, enforced at run time.
+        - identifier: class.missingImplements
+          path: tests/AvailabilityTest.php
+          count: 1

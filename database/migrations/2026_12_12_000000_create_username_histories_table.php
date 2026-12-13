@@ -58,14 +58,14 @@ return new #[Destructive(consequence: 'this drops every released username, so ev
 
     private function table(): string
     {
-        $table = config('laranail.username-history.table', 'username_histories');
+        $table = config('laranail.username.table', 'username_histories');
 
         return is_string($table) ? $table : 'username_histories';
     }
 
     private function connection(): ?string
     {
-        $connection = config('laranail.username-history.connection');
+        $connection = config('laranail.username.connection');
 
         return is_string($connection) ? $connection : null;
     }

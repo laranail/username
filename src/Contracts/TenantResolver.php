@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Simtabi\Laranail\UsernameHistory\Contracts;
+namespace Simtabi\Laranail\Username\Contracts;
 
 use Illuminate\Contracts\Auth\Authenticatable;
 

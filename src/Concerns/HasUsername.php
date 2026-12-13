@@ -2,25 +2,31 @@
 
 declare(strict_types=1);
 
-namespace Simtabi\Laranail\UsernameHistory\Concerns;
+namespace Simtabi\Laranail\Username\Concerns;
 
 use LogicException;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Simtabi\Laranail\Username\UsernameManager;
+use Simtabi\Laranail\Username\Support\Username;
+use Simtabi\Laranail\Username\Models\UsernameState;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
-use Simtabi\Laranail\UsernameHistory\Support\Username;
-use Simtabi\Laranail\UsernameHistory\Models\UsernameState;
-use Simtabi\Laranail\UsernameHistory\Events\UsernameChanged;
-use Simtabi\Laranail\UsernameHistory\Models\UsernameHistory;
-use Simtabi\Laranail\UsernameHistory\Support\UsernameOrigin;
-use Simtabi\Laranail\UsernameHistory\Support\UsernameRelease;
-use Simtabi\Laranail\UsernameHistory\Support\UsernameSnapshot;
-use Simtabi\Laranail\UsernameHistory\Contracts\UsernameStateStore;
-use Simtabi\Laranail\UsernameHistory\Contracts\UsernameHistoryStore;
-use Simtabi\Laranail\UsernameHistory\Exceptions\UsernameChangeRefused;
+use Simtabi\Laranail\Username\Events\UsernameChanged;
+use Simtabi\Laranail\Username\Models\UsernameHistory;
+use Simtabi\Laranail\Username\Support\UsernameChange;
+use Simtabi\Laranail\Username\Support\UsernameOrigin;
+use Simtabi\Laranail\Username\Support\UsernameRelease;
+use Simtabi\Laranail\Username\Contracts\UsernameHolder;
+use Simtabi\Laranail\Username\Support\UsernameSnapshot;
+use Simtabi\Laranail\Username\Availability\Availability;
+use Simtabi\Laranail\Username\Generation\GenerationInput;
+use Simtabi\Laranail\Username\Contracts\UsernameStateStore;
+use Simtabi\Laranail\Username\Events\UsernameChangeRequired;
+use Simtabi\Laranail\Username\Contracts\UsernameHistoryStore;
+use Simtabi\Laranail\Username\Exceptions\UsernameChangeRefused;
 
 /**
  * For the User model, and the WHOLE integration: two relations, the change-tracking hooks, the
@@ -47,14 +53,35 @@ use Simtabi\Laranail\UsernameHistory\Exceptions\UsernameChangeRefused;
  * @phpstan-require-extends Model
  *
  * @phpstan-require-implements Authenticatable
+ * @phpstan-require-implements UsernameHolder
  */
-trait HasUsernameHistory
+trait HasUsername
 {
     /** The origin the next save should record; set by `changeUsername()` and `withUsernameOrigin()`. */
     private ?UsernameOrigin $pendingUsernameOrigin = null;
 
-    public static function bootHasUsernameHistory(): void
+    public static function bootHasUsername(): void
     {
+        // The trait supplies every method; the interface is what lets the availability check, the
+        // alerts and the API name them. Failing at boot beats a LogicException at the first change.
+        if (! in_array(UsernameHolder::class, class_implements(static::class) ?: [], true)) {
+            throw new LogicException(static::class . ' uses HasUsername, so it must also implement ' . UsernameHolder::class . '.');
+        }
+
+        static::creating(function (self $user): void {
+            $username = $user->getAttribute($user->usernameColumn());
+
+            if ((is_string($username) && trim($username) !== '') || ! $user->generatesUsername()) {
+                return;
+            }
+
+            $user->setAttribute(
+                $user->usernameColumn(),
+                app(UsernameManager::class)->generate($user->usernameSeed(), $user->usernameProfile(), $user->usernameStyle(), $user),
+            );
+            $user->pendingUsernameOrigin = UsernameOrigin::Generated;
+        });
+
         static::created(function (self $user): void {
             $username = $user->getAttribute($user->usernameColumn());
 
@@ -106,6 +133,36 @@ trait HasUsernameHistory
         return 'username';
     }
 
+    /** The name of the profile (`laranail.username.profiles`) this model's usernames must satisfy. Null is the default one. */
+    public function usernameProfile(): ?string
+    {
+        return null;
+    }
+
+    /** The generation style for this model, or null for the profile's own. */
+    public function usernameStyle(): ?string
+    {
+        return null;
+    }
+
+    /** Whether an account created with no username is given a generated one. Off unless config turns it on. */
+    public function generatesUsername(): bool
+    {
+        return config('laranail.username.generation.on_create', false) === true;
+    }
+
+    /** What generation builds from: the `name` and `email` attributes by default. Override for other columns. */
+    public function usernameSeed(): GenerationInput
+    {
+        $name = $this->getAttribute('name');
+        $email = $this->getAttribute('email');
+
+        return new GenerationInput(
+            is_string($name) ? $name : null,
+            is_string($email) ? $email : null,
+        );
+    }
+
     /** @return MorphMany<UsernameHistory, $this> */
     public function usernameHistory(): MorphMany
     {
@@ -136,9 +193,11 @@ trait HasUsernameHistory
     }
 
     /**
-     * Change the username atomically: refuse it when the cooldown or the reserve window says so,
-     * then write the column and the history in one transaction. An `Admin` origin skips both
-     * checks, because a moderation rename is not the holder choosing.
+     * Change the username atomically. Unless the origin is `Admin`, the change is refused when the
+     * profile's policies fail it, the cooldown has not elapsed, or another account released the
+     * handle inside the reserve window; a live holder refuses it for every origin. Registered
+     * before-change hooks run once those checks pass and may veto; after-change hooks run once the
+     * write is committed. The column and the history are written in one transaction.
      *
      * Choosing the same handle with a different case writes the column and records nothing.
      *
@@ -153,19 +212,38 @@ trait HasUsernameHistory
             throw new InvalidArgumentException('A username cannot be empty.');
         }
 
+        $manager = app(UsernameManager::class);
         $current = $this->getAttribute($this->usernameColumn());
         $same = is_string($current) && Username::normalise($current) === Username::normalise($username);
 
-        if (! $same && $origin !== UsernameOrigin::Admin) {
-            $allowedAt = $this->usernameChangeAllowedAt();
+        if (! $same) {
+            $check = $manager->check($username, $this, $this->usernameProfile());
 
-            if ($allowedAt instanceof CarbonImmutable) {
-                throw UsernameChangeRefused::tooSoon($allowedAt);
+            if ($check->availability === Availability::Taken) {
+                throw UsernameChangeRefused::taken($username);
             }
 
-            if (app(UsernameHistoryStore::class)->heldByAnother($username, $this)) {
-                throw UsernameChangeRefused::reserved($username);
+            if ($origin !== UsernameOrigin::Admin) {
+                if ($check->violations !== []) {
+                    throw UsernameChangeRefused::invalid($username, $check->violations);
+                }
+
+                $allowedAt = $this->usernameChangeAllowedAt();
+
+                if ($allowedAt instanceof CarbonImmutable) {
+                    throw UsernameChangeRefused::tooSoon($allowedAt);
+                }
+
+                if ($check->availability === Availability::Reserved) {
+                    throw UsernameChangeRefused::reserved($username);
+                }
             }
+        }
+
+        $change = new UsernameChange($this, is_string($current) ? $current : null, $username, $origin);
+
+        if (! $manager->hooks()->runBefore($change)) {
+            throw UsernameChangeRefused::vetoed($username);
         }
 
         $this->getConnection()->transaction(function () use ($username, $origin): void {
@@ -177,6 +255,8 @@ trait HasUsernameHistory
                 $this->pendingUsernameOrigin = null;
             }
         });
+
+        $manager->hooks()->runAfter($change);
     }
 
     /** Every per-account username fact, in one value. Never null. */
@@ -206,7 +286,13 @@ trait HasUsernameHistory
     /** @return bool true when this call flagged it, false when it was already flagged */
     public function requireUsernameChange(string $reason): bool
     {
-        return app(UsernameStateStore::class)->requireChange($this, $reason);
+        $flagged = app(UsernameStateStore::class)->requireChange($this, $reason);
+
+        if ($flagged) {
+            event(new UsernameChangeRequired($this::class, $this->usernameAccountId()));
+        }
+
+        return $flagged;
     }
 
     public function clearUsernameChangeRequirement(): void
@@ -258,7 +344,7 @@ trait HasUsernameHistory
     /** Trim to keep-N, leaving anything still inside the reserve window; returns rows removed. */
     public function pruneUsernameHistory(?int $keep = null): int
     {
-        $configured = config('laranail.username-history.keep', 10);
+        $configured = config('laranail.username.keep', 10);
 
         return app(UsernameHistoryStore::class)->prune($this, $keep ?? (is_int($configured) ? $configured : 10));
     }

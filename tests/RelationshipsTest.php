@@ -3,16 +3,16 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\DB;
+use Simtabi\Laranail\Username\Tests\Fixtures\User;
+use Simtabi\Laranail\Username\Models\UsernameState;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
+use Simtabi\Laranail\Username\Tests\Fixtures\Member;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
-use Simtabi\Laranail\UsernameHistory\Tests\Fixtures\User;
-use Simtabi\Laranail\UsernameHistory\Models\UsernameState;
-use Simtabi\Laranail\UsernameHistory\Tests\Fixtures\Member;
-use Simtabi\Laranail\UsernameHistory\Models\UsernameHistory;
-use Simtabi\Laranail\UsernameHistory\Tests\Fixtures\SoftUser;
+use Simtabi\Laranail\Username\Models\UsernameHistory;
+use Simtabi\Laranail\Username\Tests\Fixtures\SoftUser;
 
 beforeEach(function (): void {
-    config()->set('laranail.username-history.reserve_days', 0);
+    config()->set('laranail.username.reserve_days', 0);
 });
 
 it('exposes the archive as a morph-many and the facts as a morph-one', function (): void {

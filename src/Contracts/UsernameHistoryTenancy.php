@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Simtabi\Laranail\UsernameHistory\Contracts;
+namespace Simtabi\Laranail\Username\Contracts;
 
 /**
  * Per-tenant deletion. A capability, discovered with `instanceof`, so a store written without

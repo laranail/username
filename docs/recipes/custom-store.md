@@ -35,7 +35,7 @@ The shipped migrations use `morphs('user')`, an unsigned big integer `user_id`. 
 keys, publish the migrations and change both to `uuidMorphs('user')` or `ulidMorphs('user')`:
 
 ```bash
-php artisan vendor:publish --tag=laranail::username-history-migrations
+php artisan vendor:publish --tag=laranail::username-migrations
 ```
 
 ---

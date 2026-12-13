@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-use Simtabi\Laranail\UsernameHistory\Tests\Fixtures\User;
-use Simtabi\Laranail\UsernameHistory\Models\UsernameState;
-use Simtabi\Laranail\UsernameHistory\Support\UsernameSnapshot;
-use Simtabi\Laranail\UsernameHistory\Contracts\UsernameStateStore;
+use Simtabi\Laranail\Username\Tests\Fixtures\User;
+use Simtabi\Laranail\Username\Models\UsernameState;
+use Simtabi\Laranail\Username\Support\UsernameSnapshot;
+use Simtabi\Laranail\Username\Contracts\UsernameStateStore;
 
 it('answers an empty snapshot for an account nobody recorded, never null', function (): void {
     $user = User::create(['email' => 'a@example.com']);
@@ -66,5 +66,5 @@ it('holds no username in the state row', function (): void {
 });
 
 it('resolves the state contract to the same object as the archive contract by default', function (): void {
-    expect(app(UsernameStateStore::class))->toBe(app(Simtabi\Laranail\UsernameHistory\Contracts\UsernameHistoryStore::class));
+    expect(app(UsernameStateStore::class))->toBe(app(Simtabi\Laranail\Username\Contracts\UsernameHistoryStore::class));
 });

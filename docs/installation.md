@@ -31,7 +31,7 @@ your root `composer.json`:
 ```json
 {
     "repositories": [
-        { "type": "vcs", "url": "https://github.com/laranail/username-history" },
+        { "type": "vcs", "url": "https://github.com/laranail/username" },
         { "type": "vcs", "url": "https://github.com/laranail/package-tools" },
         { "type": "vcs", "url": "https://github.com/laranail/console" }
     ]
@@ -39,7 +39,7 @@ your root `composer.json`:
 ```
 
 ```bash
-composer require laranail/username-history
+composer require laranail/username
 php artisan migrate
 ```
 
@@ -53,7 +53,7 @@ therefore every reserved handle: see [rollback](tools/rollback.md).
 Publish the config when defaults need changing:
 
 ```bash
-php artisan vendor:publish --tag=laranail::username-history-config
+php artisan vendor:publish --tag=laranail::username-config
 ```
 
 ---

@@ -2,23 +2,23 @@
 
 declare(strict_types=1);
 
-namespace Simtabi\Laranail\UsernameHistory\Stores;
+namespace Simtabi\Laranail\Username\Stores;
 
 use DateTimeInterface;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Contracts\Auth\Authenticatable;
-use Simtabi\Laranail\UsernameHistory\Support\Username;
-use Simtabi\Laranail\UsernameHistory\Models\UsernameState;
-use Simtabi\Laranail\UsernameHistory\Models\UsernameHistory;
-use Simtabi\Laranail\UsernameHistory\Support\UsernameOrigin;
-use Simtabi\Laranail\UsernameHistory\Support\UsernameRelease;
-use Simtabi\Laranail\UsernameHistory\Contracts\TenantResolver;
-use Simtabi\Laranail\UsernameHistory\Support\UsernameSnapshot;
-use Simtabi\Laranail\UsernameHistory\Contracts\UsernameStateStore;
-use Simtabi\Laranail\UsernameHistory\Contracts\UsernameHistoryStore;
-use Simtabi\Laranail\UsernameHistory\Contracts\UsernameHistoryTenancy;
+use Simtabi\Laranail\Username\Support\Username;
+use Simtabi\Laranail\Username\Models\UsernameState;
+use Simtabi\Laranail\Username\Models\UsernameHistory;
+use Simtabi\Laranail\Username\Support\UsernameOrigin;
+use Simtabi\Laranail\Username\Support\UsernameRelease;
+use Simtabi\Laranail\Username\Contracts\TenantResolver;
+use Simtabi\Laranail\Username\Support\UsernameSnapshot;
+use Simtabi\Laranail\Username\Contracts\UsernameStateStore;
+use Simtabi\Laranail\Username\Contracts\UsernameHistoryStore;
+use Simtabi\Laranail\Username\Contracts\UsernameHistoryTenancy;
 
 /**
  * The default store over the shipped models. `record()` prunes inline to keep-N, so an application
@@ -276,7 +276,7 @@ final class EloquentUsernameHistoryStore implements UsernameHistoryStore, Userna
      */
     private function changeAllowedAt(?CarbonImmutable $setAt, ?UsernameOrigin $origin): ?CarbonImmutable
     {
-        $days = config('laranail.username-history.change_every_days', 0);
+        $days = config('laranail.username.change_every_days', 0);
 
         if (! is_int($days) || $days < 1 || ! $setAt instanceof CarbonImmutable || $origin !== UsernameOrigin::Chosen) {
             return null;
@@ -322,14 +322,14 @@ final class EloquentUsernameHistoryStore implements UsernameHistoryStore, Userna
 
     private function keep(): int
     {
-        $keep = config('laranail.username-history.keep', 10);
+        $keep = config('laranail.username.keep', 10);
 
         return is_int($keep) ? $keep : 10;
     }
 
     private function reserveDays(): int
     {
-        $days = config('laranail.username-history.reserve_days', 30);
+        $days = config('laranail.username.reserve_days', 30);
 
         return is_int($days) ? max(0, $days) : 30;
     }

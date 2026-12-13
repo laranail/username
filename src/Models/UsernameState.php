@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Simtabi\Laranail\UsernameHistory\Models;
+namespace Simtabi\Laranail\Username\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
@@ -32,7 +32,7 @@ class UsernameState extends Model
 
     public function getTable(): string
     {
-        $table = config('laranail.username-history.states_table', 'username_states');
+        $table = config('laranail.username.states_table', 'username_states');
 
         return is_string($table) ? $table : 'username_states';
     }
@@ -43,7 +43,7 @@ class UsernameState extends Model
      */
     public function getConnectionName(): ?string
     {
-        $connection = config('laranail.username-history.connection');
+        $connection = config('laranail.username.connection');
 
         return is_string($connection) ? $connection : parent::getConnectionName();
     }

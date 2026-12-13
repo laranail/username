@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Simtabi\Laranail\UsernameHistory\Commands;
+namespace Simtabi\Laranail\Username\Commands;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Simtabi\Laranail\Console\Tools\Commands\Command;
-use Simtabi\Laranail\UsernameHistory\Contracts\UsernameHistoryStore;
+use Simtabi\Laranail\Username\Contracts\UsernameHistoryStore;
 use Simtabi\Laranail\Console\Tools\Commands\Concerns\SupportsNamespacedNames;
 
 /**
@@ -21,7 +21,7 @@ final class PruneCommand extends Command
 {
     use SupportsNamespacedNames;
 
-    protected $signature = 'laranail::username-history.prune
+    protected $signature = 'laranail::username.prune
         {--user= : Prune one user by id; omit for all}
         {--keep= : Override the configured keep-N}
         {--model= : The user model to prune; defaults to the application auth provider\'s model}';
@@ -39,7 +39,7 @@ final class PruneCommand extends Command
         }
 
         $keepOption = $this->option('keep');
-        $configured = config('laranail.username-history.keep', 10);
+        $configured = config('laranail.username.keep', 10);
         $keep = is_numeric($keepOption) ? (int) $keepOption : (is_int($configured) ? $configured : 10);
 
         $removed = 0;

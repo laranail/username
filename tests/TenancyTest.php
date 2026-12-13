@@ -2,22 +2,22 @@
 
 declare(strict_types=1);
 
-use Simtabi\Laranail\UsernameHistory\Tests\Fixtures\User;
-use Simtabi\Laranail\UsernameHistory\Models\UsernameState;
-use Simtabi\Laranail\UsernameHistory\Models\UsernameHistory;
-use Simtabi\Laranail\UsernameHistory\Tenancy\NullTenantResolver;
-use Simtabi\Laranail\UsernameHistory\Contracts\UsernameHistoryStore;
-use Simtabi\Laranail\UsernameHistory\Contracts\UsernameHistoryTenancy;
-use Simtabi\Laranail\UsernameHistory\Tenancy\UserColumnTenantResolver;
+use Simtabi\Laranail\Username\Tests\Fixtures\User;
+use Simtabi\Laranail\Username\Models\UsernameState;
+use Simtabi\Laranail\Username\Models\UsernameHistory;
+use Simtabi\Laranail\Username\Tenancy\NullTenantResolver;
+use Simtabi\Laranail\Username\Contracts\UsernameHistoryStore;
+use Simtabi\Laranail\Username\Contracts\UsernameHistoryTenancy;
+use Simtabi\Laranail\Username\Tenancy\UserColumnTenantResolver;
 
 beforeEach(function (): void {
-    config()->set('laranail.username-history.reserve_days', 0);
+    config()->set('laranail.username.reserve_days', 0);
 });
 
 function tenanted(): void
 {
-    config()->set('laranail.username-history.tenancy.resolver', UserColumnTenantResolver::class);
-    app()->forgetInstance(Simtabi\Laranail\UsernameHistory\Contracts\TenantResolver::class);
+    config()->set('laranail.username.tenancy.resolver', UserColumnTenantResolver::class);
+    app()->forgetInstance(Simtabi\Laranail\Username\Contracts\TenantResolver::class);
     app()->forgetInstance(UsernameHistoryStore::class);
 }
 
@@ -25,7 +25,7 @@ it('stamps no tenant by default, so a non-tenant application is unchanged', func
     $user = User::create(['email' => 'a@example.com', 'username' => 'ama']);
     $user->update(['username' => 'kofi']);
 
-    expect(app(Simtabi\Laranail\UsernameHistory\Contracts\TenantResolver::class))->toBeInstanceOf(NullTenantResolver::class)
+    expect(app(Simtabi\Laranail\Username\Contracts\TenantResolver::class))->toBeInstanceOf(NullTenantResolver::class)
         ->and(UsernameHistory::query()->whereNotNull('tenant_id')->count())->toBe(0)
         ->and($user->usernameSnapshot()->tenantId)->toBeNull();
 });
@@ -40,10 +40,10 @@ it('stamps the tenant on the release and the state, read off the user column', f
 });
 
 it('falls back to no tenant when the configured resolver is not one', function (): void {
-    config()->set('laranail.username-history.tenancy.resolver', stdClass::class);
-    app()->forgetInstance(Simtabi\Laranail\UsernameHistory\Contracts\TenantResolver::class);
+    config()->set('laranail.username.tenancy.resolver', stdClass::class);
+    app()->forgetInstance(Simtabi\Laranail\Username\Contracts\TenantResolver::class);
 
-    expect(app(Simtabi\Laranail\UsernameHistory\Contracts\TenantResolver::class))->toBeInstanceOf(NullTenantResolver::class);
+    expect(app(Simtabi\Laranail\Username\Contracts\TenantResolver::class))->toBeInstanceOf(NullTenantResolver::class);
 });
 
 it('deletes a whole tenant\'s history and nobody else\'s', function (): void {
@@ -68,8 +68,8 @@ it('purges an account\'s rows in a tenancy context other than the one that wrote
     $user->update(['username' => 'kofi']);
 
     // A console command months later has no tenant at all.
-    config()->set('laranail.username-history.tenancy.resolver', NullTenantResolver::class);
-    app()->forgetInstance(Simtabi\Laranail\UsernameHistory\Contracts\TenantResolver::class);
+    config()->set('laranail.username.tenancy.resolver', NullTenantResolver::class);
+    app()->forgetInstance(Simtabi\Laranail\Username\Contracts\TenantResolver::class);
     app()->forgetInstance(UsernameHistoryStore::class);
 
     $user->delete();

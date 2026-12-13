@@ -17,7 +17,7 @@ Route::middleware(['auth', RequireUsernameChange::class])->group(...);
 ```
 
 ```php
-// config/laranail-username-history.php
+// config/laranail-username.php
 'change_required' => ['redirect_route' => 'account.username'],
 ```
 

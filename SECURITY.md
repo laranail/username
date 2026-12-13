@@ -11,7 +11,7 @@ are not backported.
 
 Email [security@simtabi.com](mailto:security@simtabi.com) with a description of the
 issue, the affected version, and — where you can — a minimal reproduction. You can also
-use GitHub's [private vulnerability reporting](https://github.com/laranail/username-history/security/advisories/new).
+use GitHub's [private vulnerability reporting](https://github.com/laranail/username/security/advisories/new).
 
 Please do **not** open a public issue for a security report.
 

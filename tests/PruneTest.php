@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use Simtabi\Laranail\UsernameHistory\Tests\Fixtures\User;
-use Simtabi\Laranail\UsernameHistory\Models\UsernameHistory;
+use Simtabi\Laranail\Username\Tests\Fixtures\User;
+use Simtabi\Laranail\Username\Models\UsernameHistory;
 
 /** An account with five releases, a1..a5 released, a6 current, one minute apart. */
 function churned(): User
@@ -19,11 +19,11 @@ function churned(): User
 }
 
 it('trims every account to keep-N, newest kept, when nothing is reserved', function (): void {
-    config()->set('laranail.username-history.reserve_days', 0);
-    config()->set('laranail.username-history.keep', 50);
+    config()->set('laranail.username.reserve_days', 0);
+    config()->set('laranail.username.keep', 50);
     $user = churned();
 
-    $this->artisan('laranail::username-history.prune', ['--keep' => 2])
+    $this->artisan('laranail::username.prune', ['--keep' => 2])
         ->expectsOutputToContain('Pruned 3 entries across 1 user, keeping 2 per user.')
         ->assertSuccessful();
 
@@ -32,30 +32,30 @@ it('trims every account to keep-N, newest kept, when nothing is reserved', funct
 });
 
 it('never removes a release a reserved handle depends on, whatever keep says', function (): void {
-    config()->set('laranail.username-history.reserve_days', 30);
-    config()->set('laranail.username-history.keep', 50);
+    config()->set('laranail.username.reserve_days', 30);
+    config()->set('laranail.username.keep', 50);
     churned();
 
-    $this->artisan('laranail::username-history.prune', ['--keep' => 1])->assertSuccessful();
+    $this->artisan('laranail::username.prune', ['--keep' => 1])->assertSuccessful();
 
     // All five were released minutes ago, so all five are still reserved.
     expect(UsernameHistory::query()->count())->toBe(5);
 
     $this->travel(31)->days();
 
-    $this->artisan('laranail::username-history.prune', ['--keep' => 1])->assertSuccessful();
+    $this->artisan('laranail::username.prune', ['--keep' => 1])->assertSuccessful();
 
     expect(UsernameHistory::query()->count())->toBe(1);
 });
 
 it('can prune one account', function (): void {
-    config()->set('laranail.username-history.reserve_days', 0);
-    config()->set('laranail.username-history.keep', 50);
+    config()->set('laranail.username.reserve_days', 0);
+    config()->set('laranail.username.keep', 50);
     $one = churned();
     $two = User::create(['email' => 'b@example.com', 'username' => 'b1']);
     $two->update(['username' => 'b2']);
 
-    $this->artisan('laranail::username-history.prune', ['--user' => $one->getKey(), '--keep' => 1])->assertSuccessful();
+    $this->artisan('laranail::username.prune', ['--user' => $one->getKey(), '--keep' => 1])->assertSuccessful();
 
     expect($one->usernameHistory()->count())->toBe(1)
         ->and($two->usernameHistory()->count())->toBe(1);
@@ -64,14 +64,14 @@ it('can prune one account', function (): void {
 it('fails with a message when there is no user model to prune', function (): void {
     config()->set('auth.providers.users.model', null);
 
-    $this->artisan('laranail::username-history.prune')
+    $this->artisan('laranail::username.prune')
         ->expectsOutputToContain('No Eloquent user model')
         ->assertFailed();
 });
 
 it('prunes through the trait too', function (): void {
-    config()->set('laranail.username-history.reserve_days', 0);
-    config()->set('laranail.username-history.keep', 50);
+    config()->set('laranail.username.reserve_days', 0);
+    config()->set('laranail.username.keep', 50);
     $user = churned();
 
     expect($user->pruneUsernameHistory(3))->toBe(2)
