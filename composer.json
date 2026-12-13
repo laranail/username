@@ -1,0 +1,119 @@
+{
+    "name": "laranail/username-history",
+    "description": "Track a user's username changes: model, migrations, trait with relationships, a reserve window for released handles, a cooldown, and a swappable store.",
+    "keywords": [
+        "laravel",
+        "username",
+        "username-history",
+        "handle",
+        "audit",
+        "validation"
+    ],
+    "homepage": "https://opensource.simtabi.com/products/laranail/username-history",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Simtabi LLC",
+            "email": "opensource@simtabi.com",
+            "homepage": "https://opensource.simtabi.com",
+            "role": "Organization"
+        },
+        {
+            "name": "Imani Manyara",
+            "email": "imani@simtabi.com",
+            "role": "Maintainer"
+        }
+    ],
+    "support": {
+        "issues": "https://github.com/laranail/username-history/issues",
+        "source": "https://github.com/laranail/username-history",
+        "docs": "https://opensource.simtabi.com/documentation/laranail/username-history/"
+    },
+    "repositories": [
+        {
+            "type": "vcs",
+            "url": "https://github.com/laranail/package-tools"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/laranail/console"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/laranail/validation"
+        },
+        {
+            "type": "composer",
+            "url": "https://repo.packagist.org",
+            "exclude": [
+                "laranail/*"
+            ]
+        },
+        {
+            "packagist.org": false
+        }
+    ],
+    "require": {
+        "php": "^8.4.1 || ^8.5",
+        "illuminate/contracts": "^13.0",
+        "illuminate/database": "^13.0",
+        "illuminate/support": "^13.0",
+        "laranail/console": "^0.1",
+        "laranail/package-tools": "^0.1.18"
+    },
+    "require-dev": {
+        "larastan/larastan": "^3.9.3",
+        "laravel/pint": "^1.30",
+        "orchestra/testbench": "^11.0",
+        "pestphp/pest": "^3.0 || ^4.4.5",
+        "pestphp/pest-plugin-laravel": "^3.0 || ^4.1",
+        "phpstan/extension-installer": "^1.4",
+        "phpstan/phpstan": "^2.1",
+        "rector/rector": "^2.5.8",
+        "roave/security-advisories": "dev-latest",
+        "laranail/validation": "^0.1"
+    },
+    "suggest": {
+        "laranail/validation": "^0.1 \u2014 compose into the fluent username() builder as ->notReserved() and ->changeable()."
+    },
+    "autoload": {
+        "psr-4": {
+            "Simtabi\\Laranail\\UsernameHistory\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Simtabi\\Laranail\\UsernameHistory\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "vendor/bin/pest",
+        "phpstan": "vendor/bin/phpstan analyse --memory-limit=2G",
+        "format": "@pint-fix",
+        "pint": "@php vendor/bin/laranail-pint --test",
+        "pint-fix": "@php vendor/bin/laranail-pint --parallel",
+        "lint": [
+            "@pint",
+            "@phpstan"
+        ]
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Simtabi\\Laranail\\UsernameHistory\\Providers\\UsernameHistoryServiceProvider"
+            ]
+        },
+        "branch-alias": {
+            "dev-main": "0.1.x-dev"
+        }
+    },
+    "config": {
+        "sort-packages": true,
+        "allow-plugins": {
+            "pestphp/pest-plugin": true,
+            "phpstan/extension-installer": true
+        }
+    },
+    "minimum-stability": "dev",
+    "prefer-stable": true
+}
