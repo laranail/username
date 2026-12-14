@@ -15,6 +15,12 @@ use Illuminate\Support\Str;
  */
 final class Username
 {
+    /** An account key or database value as the string this package stores; anything else is empty. */
+    public static function text(mixed $value): string
+    {
+        return is_string($value) || is_int($value) ? (string) $value : '';
+    }
+
     public static function normalise(string $username): string
     {
         return Str::lower(trim($username));

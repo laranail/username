@@ -34,9 +34,9 @@ function ownedMigrations(): array
         }
     }
 
-    // Non-vacuity: both migrations destroy something on rollback. A glob that stopped
+    // Non-vacuity: every migration destroys something on rollback. A glob that stopped
     // matching fails here rather than reporting clean.
-    expect($found)->toHaveCount(2);
+    expect($found)->toHaveCount(4);
 
     return $found;
 }

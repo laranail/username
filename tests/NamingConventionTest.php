@@ -55,7 +55,7 @@ it('claims only a vendor-scoped middleware alias', function (): void {
     $aliases = array_keys(app('router')->getMiddleware());
     $ours = array_filter($aliases, static fn (string $alias): bool => str_contains($alias, 'username'));
 
-    expect($ours)->toBe(['laranail-username-change']);
+    expect(array_values($ours))->toBe(['laranail-username-change', 'laranail-username-redirect']);
 });
 
 it('resolves its translation groups under the vendored namespace', function (): void {

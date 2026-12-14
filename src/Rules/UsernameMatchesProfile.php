@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Simtabi\Laranail\Username\Rules;
 
 use Closure;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Simtabi\Laranail\Username\UsernameManager;
 use Illuminate\Contracts\Validation\ValidationRule;
 
@@ -18,6 +19,7 @@ final readonly class UsernameMatchesProfile implements ValidationRule
     public function __construct(
         private UsernameManager $manager,
         private ?string $profile = null,
+        private ?Authenticatable $for = null,
     ) {}
 
     public function validate(string $attribute, mixed $value, Closure $fail): void
@@ -28,7 +30,7 @@ final readonly class UsernameMatchesProfile implements ValidationRule
             return;
         }
 
-        foreach ($this->manager->profile($this->profile)->violations($value) as $violation) {
+        foreach ($this->manager->violations($value, $this->for, $this->profile) as $violation) {
             $fail($violation->key())->translate($violation->replace);
         }
     }

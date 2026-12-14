@@ -17,9 +17,9 @@ final readonly class CheckUsernameAvailability
         private Translator $translator,
     ) {}
 
-    public function handle(string $username, ?Authenticatable $asking = null): AvailabilityResult
+    public function handle(string $username, ?Authenticatable $asking = null, int $suggest = 0): AvailabilityResult
     {
-        $check = $this->manager->check($username, $asking);
+        $check = $this->manager->check($username, $asking, suggest: $suggest);
 
         return new AvailabilityResult(
             $check->normalised,
@@ -28,6 +28,7 @@ final readonly class CheckUsernameAvailability
                 'code'    => $violation->code,
                 'message' => $this->translator->get($violation->key(), ['attribute' => 'username', ...$violation->replace]),
             ], $check->violations),
+            $suggest > 0 ? $check->suggestions : null,
         );
     }
 }

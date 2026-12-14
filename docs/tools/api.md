@@ -56,6 +56,12 @@ The controllers are thin: resolve, delegate, render. The logic is in `Api\Action
 `Api\Requests\*` (each with `toData()`), and the output in `Api\Resources\*`. Bind your own, or
 register your own routes against the same actions and leave `api.enabled` off.
 
+## Anti-enumeration and suggestions
+
+The guest routes sit behind the registered `laranail-username` limiter (`api.limits`: one budget per address, one per signed-in account, an optional total, so a sweep over many addresses still ends). `api.min_response_ms` pads each availability answer so a taken and a free handle take equally long.
+
+`GET /availability?username=…&suggest=3` (0 to 5) adds `data.suggestions`, free handles that pass the profile, to a refusal; without `suggest` the key is absent.
+
 ---
 
 [← Docs index](../../README.md#documentation)

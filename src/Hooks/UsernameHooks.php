@@ -5,8 +5,12 @@ declare(strict_types=1);
 namespace Simtabi\Laranail\Username\Hooks;
 
 use Closure;
+use Illuminate\Database\Eloquent\Model;
+use Simtabi\Laranail\Username\Support\Username;
 use Simtabi\Laranail\Username\Support\UsernameChange;
 use Simtabi\Laranail\Username\Generation\GenerationInput;
+use Simtabi\Laranail\Username\Jobs\RewriteUsernameReferences;
+use Simtabi\Laranail\Username\Contracts\RewritesUsernameReferences;
 
 /**
  * Code an application attaches to the username lifecycle, without a listener class:
@@ -42,6 +46,26 @@ final class UsernameHooks
     public function afterChange(Closure $hook): void
     {
         $this->after[] = $hook;
+    }
+
+    /**
+     * Have a rewriter follow every rename that changes more than case. Queued unless `$queued` is
+     * false; the queued job carries the handles, because the rewriter needs them.
+     *
+     * @param class-string<RewritesUsernameReferences> $rewriter
+     */
+    public function rewriteReferences(string $rewriter, bool $queued = true): void
+    {
+        $this->afterChange(function (UsernameChange $change) use ($rewriter, $queued): void {
+            if ($change->from === null || Username::normalise($change->from) === Username::normalise($change->to)) {
+                return;
+            }
+
+            $type = $change->account instanceof Model ? $change->account->getMorphClass() : $change->account::class;
+            $job = new RewriteUsernameReferences($rewriter, $type, Username::text($change->account->getAuthIdentifier()), $change->from, $change->to);
+
+            $queued ? dispatch($job) : dispatch_sync($job);
+        });
     }
 
     /** @param Closure(string, GenerationInput): mixed $hook */

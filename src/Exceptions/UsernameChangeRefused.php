@@ -22,6 +22,8 @@ final class UsernameChangeRefused extends RuntimeException
         public readonly ?string $reservedUsername = null,
         public readonly array $violations = [],
         public readonly bool $taken = false,
+        /** A stable word for the refusal: too_soon, reserved, invalid, taken or vetoed. */
+        public readonly string $reason = 'refused',
     ) {
         parent::__construct($message);
     }
@@ -31,6 +33,7 @@ final class UsernameChangeRefused extends RuntimeException
         return new self(
             'The username cannot be changed again until ' . $allowedAt->toIso8601String() . '.',
             allowedAt: $allowedAt,
+            reason: 'too_soon',
         );
     }
 
@@ -39,6 +42,7 @@ final class UsernameChangeRefused extends RuntimeException
         return new self(
             'The username [' . $username . '] was released by another account inside the reserve window.',
             reservedUsername: $username,
+            reason: 'reserved',
         );
     }
 
@@ -48,16 +52,17 @@ final class UsernameChangeRefused extends RuntimeException
         return new self(
             'The username [' . $username . '] fails the profile: ' . implode(', ', array_map(static fn (Violation $violation): string => $violation->code, $violations)) . '.',
             violations: $violations,
+            reason: 'invalid',
         );
     }
 
     public static function taken(string $username): self
     {
-        return new self('The username [' . $username . '] is held by another account.', taken: true);
+        return new self('The username [' . $username . '] is held by another account.', taken: true, reason: 'taken');
     }
 
     public static function vetoed(string $username): self
     {
-        return new self('A before-change hook refused the username [' . $username . '].');
+        return new self('A before-change hook refused the username [' . $username . '].', reason: 'vetoed');
     }
 }

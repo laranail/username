@@ -8,13 +8,16 @@ use LogicException;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Simtabi\Laranail\Username\UsernameManager;
 use Simtabi\Laranail\Username\Support\Username;
+use Simtabi\Laranail\Username\Support\Violation;
 use Simtabi\Laranail\Username\Models\UsernameState;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Simtabi\Laranail\Username\Events\UsernameChanged;
+use Simtabi\Laranail\Username\Events\UsernameRefused;
 use Simtabi\Laranail\Username\Models\UsernameHistory;
 use Simtabi\Laranail\Username\Support\UsernameChange;
 use Simtabi\Laranail\Username\Support\UsernameOrigin;
@@ -25,7 +28,9 @@ use Simtabi\Laranail\Username\Availability\Availability;
 use Simtabi\Laranail\Username\Generation\GenerationInput;
 use Simtabi\Laranail\Username\Contracts\UsernameStateStore;
 use Simtabi\Laranail\Username\Events\UsernameChangeRequired;
+use Simtabi\Laranail\Username\Support\UsernameChangeContext;
 use Simtabi\Laranail\Username\Contracts\UsernameHistoryStore;
+use Simtabi\Laranail\Username\Contracts\UsernameReservations;
 use Simtabi\Laranail\Username\Exceptions\UsernameChangeRefused;
 
 /**
@@ -60,6 +65,11 @@ trait HasUsername
     /** The origin the next save should record; set by `changeUsername()` and `withUsernameOrigin()`. */
     private ?UsernameOrigin $pendingUsernameOrigin = null;
 
+    /** Who made the next save's change and why; set by `changeUsername()`, read and cleared by the hooks. */
+    private ?Authenticatable $pendingUsernameChangedBy = null;
+
+    private ?string $pendingUsernameReason = null;
+
     public static function bootHasUsername(): void
     {
         // The trait supplies every method; the interface is what lets the availability check, the
@@ -90,7 +100,12 @@ trait HasUsername
             }
 
             // The first username: nothing outgoing, so nothing released, only the facts stamped.
-            app(UsernameStateStore::class)->usernameChanged($user, null, $user->takePendingUsernameOrigin());
+            app(UsernameStateStore::class)->usernameChanged(
+                $user,
+                null,
+                $user->takePendingUsernameOrigin(),
+                context: $user->takePendingUsernameContext($username),
+            );
         });
 
         static::updated(function (self $user): void {
@@ -111,7 +126,13 @@ trait HasUsername
 
             $at = now()->toImmutable();
 
-            app(UsernameStateStore::class)->usernameChanged($user, is_string($outgoing) ? $outgoing : null, $origin, $at);
+            app(UsernameStateStore::class)->usernameChanged(
+                $user,
+                is_string($outgoing) ? $outgoing : null,
+                $origin,
+                $at,
+                $user->takePendingUsernameContext(is_string($incoming) ? $incoming : null),
+            );
 
             event(new UsernameChanged($user::class, $user->usernameAccountId(), $origin->value, $at->toIso8601String()));
         });
@@ -122,9 +143,53 @@ trait HasUsername
                 return;
             }
 
-            app(UsernameHistoryStore::class)->forget($user);
+            $store = app(UsernameHistoryStore::class);
+            $days = config('laranail.username.hold_after_delete_days');
+            $current = $user->getAttribute($user->usernameColumn());
+
+            // Asked to keep the handle reserved after the account is gone: every release the account
+            // made gets the hold, and so does the handle it held at the end. The sweep removes them
+            // once the hold has passed.
+            if (is_int($days) && $days > 0 && $store instanceof UsernameReservations) {
+                $store->holdAccount($user, is_string($current) ? $current : null, now()->addDays($days));
+                app(UsernameStateStore::class)->forgetState($user);
+
+                return;
+            }
+
+            $store->forget($user);
             app(UsernameStateStore::class)->forgetState($user);
         });
+    }
+
+    /**
+     * Find an account by its username. With `$followRenames`, a handle nobody holds now resolves to
+     * the account that released it most recently, which is what an old profile link needs; a live
+     * holder always wins, so a link never lands on the previous owner once the handle is taken.
+     */
+    public static function findByUsername(string $username, bool $followRenames = false): ?static
+    {
+        $found = static::query()->whereUsername($username)->first();
+
+        if ($found !== null || ! $followRenames) {
+            return $found;
+        }
+
+        $instance = static::query()->getModel();
+        $release = UsernameHistory::query()
+            ->where('user_type', $instance->getMorphClass())
+            ->where('username', Username::normalise($username))
+            ->when(
+                is_int($days = $instance->usernameRedirectDays()) && $days > 0,
+                fn (Builder $query) => $query->where('released_at', '>=', now()->subDays((int) $days)),
+            )
+            ->orderByDesc('released_at')
+            ->orderByDesc('id')
+            ->first();
+
+        $id = $release?->getAttribute('user_id');
+
+        return is_int($id) || is_string($id) ? static::query()->find($id) : null;
     }
 
     /** The column holding the username. Override on a model that does not call it `username`. */
@@ -201,10 +266,13 @@ trait HasUsername
      *
      * Choosing the same handle with a different case writes the column and records nothing.
      *
+     * `$by` and `$reason` are recorded with the release, so an administrator's rename can be traced
+     * to the administrator and the ticket. A holder's own change passes neither.
+     *
      * @throws UsernameChangeRefused
      * @throws InvalidArgumentException when the username is empty
      */
-    public function changeUsername(string $username, UsernameOrigin $origin = UsernameOrigin::Chosen): void
+    public function changeUsername(string $username, UsernameOrigin $origin = UsernameOrigin::Chosen, ?Authenticatable $by = null, ?string $reason = null): void
     {
         $username = trim($username);
 
@@ -216,47 +284,142 @@ trait HasUsername
         $current = $this->getAttribute($this->usernameColumn());
         $same = is_string($current) && Username::normalise($current) === Username::normalise($username);
 
-        if (! $same) {
-            $check = $manager->check($username, $this, $this->usernameProfile());
+        try {
+            if (! $same) {
+                $check = $manager->check($username, $this, $this->usernameProfile());
 
-            if ($check->availability === Availability::Taken) {
-                throw UsernameChangeRefused::taken($username);
+                if ($check->availability === Availability::Taken) {
+                    throw UsernameChangeRefused::taken($username);
+                }
+
+                if ($origin !== UsernameOrigin::Admin) {
+                    if ($check->violations !== []) {
+                        throw UsernameChangeRefused::invalid($username, $check->violations);
+                    }
+
+                    $allowedAt = $this->usernameChangeAllowedAt();
+
+                    if ($allowedAt instanceof CarbonImmutable) {
+                        throw UsernameChangeRefused::tooSoon($allowedAt);
+                    }
+
+                    if ($check->availability === Availability::Reserved) {
+                        throw UsernameChangeRefused::reserved($username);
+                    }
+                }
             }
 
-            if ($origin !== UsernameOrigin::Admin) {
-                if ($check->violations !== []) {
-                    throw UsernameChangeRefused::invalid($username, $check->violations);
-                }
+            $change = new UsernameChange($this, is_string($current) ? $current : null, $username, $origin);
 
-                $allowedAt = $this->usernameChangeAllowedAt();
-
-                if ($allowedAt instanceof CarbonImmutable) {
-                    throw UsernameChangeRefused::tooSoon($allowedAt);
-                }
-
-                if ($check->availability === Availability::Reserved) {
-                    throw UsernameChangeRefused::reserved($username);
-                }
+            if (! $manager->hooks()->runBefore($change)) {
+                throw UsernameChangeRefused::vetoed($username);
             }
+        } catch (UsernameChangeRefused $refused) {
+            event(new UsernameRefused(
+                $this::class,
+                $this->usernameAccountId(),
+                $refused->reason,
+                array_map(static fn (Violation $violation): string => $violation->code, $refused->violations),
+            ));
+
+            throw $refused;
         }
 
-        $change = new UsernameChange($this, is_string($current) ? $current : null, $username, $origin);
-
-        if (! $manager->hooks()->runBefore($change)) {
-            throw UsernameChangeRefused::vetoed($username);
-        }
-
-        $this->getConnection()->transaction(function () use ($username, $origin): void {
+        $this->getConnection()->transaction(function () use ($username, $origin, $by, $reason): void {
             $this->pendingUsernameOrigin = $origin;
+            $this->pendingUsernameChangedBy = $by;
+            $this->pendingUsernameReason = $reason;
 
             try {
                 $this->forceFill([$this->usernameColumn() => $username])->save();
             } finally {
                 $this->pendingUsernameOrigin = null;
+                $this->pendingUsernameChangedBy = null;
+                $this->pendingUsernameReason = null;
             }
         });
 
         $manager->hooks()->runAfter($change);
+    }
+
+    /**
+     * Accounts whose CURRENT username is this one, compared the way the package compares everywhere
+     * (case and surrounding space ignored). Handles an account released are not matched here; see
+     * `whereFormerUsername()`.
+     *
+     * @param Builder<static> $query
+     */
+    public function scopeWhereUsername(Builder $query, string $username): void
+    {
+        $grammar = $query->getQuery()->getGrammar();
+        $column = $grammar->wrap($this->qualifyColumn($this->usernameColumn()));
+
+        $query->whereRaw('lower(' . $column . ') = ?', [Username::normalise($username)]);
+    }
+
+    /**
+     * Accounts that released this username, whoever holds it now. A former handle is evidence, not a
+     * claim: a live holder of the same handle is found by `whereUsername()`.
+     *
+     * @param Builder<static> $query
+     */
+    public function scopeWhereFormerUsername(Builder $query, string $username): void
+    {
+        $query->whereHas('usernameHistory', fn (Builder $history) => $history->where('username', Username::normalise($username)));
+    }
+
+    /**
+     * Whether a route-model binding on the username column also resolves a handle the account has
+     * released. Off unless the model says so, because routing changes silently otherwise. Pair it
+     * with the `laranail-username-redirect` middleware so the old URL redirects instead of serving
+     * two addresses.
+     */
+    public function usernameFollowsRenames(): bool
+    {
+        return false;
+    }
+
+    /** How many days after a release an old handle still resolves; null, the default, until someone takes it. */
+    public function usernameRedirectDays(): ?int
+    {
+        return null;
+    }
+
+    /**
+     * @param mixed $value
+     * @param string|null $field
+     */
+    public function resolveRouteBinding($value, $field = null): ?Model
+    {
+        $found = parent::resolveRouteBinding($value, $field);
+
+        if ($found !== null || ! is_string($value) || ! $this->usernameFollowsRenames() || ($field ?? $this->getRouteKeyName()) !== $this->usernameColumn()) {
+            return $found;
+        }
+
+        return static::findByUsername($value, true);
+    }
+
+    /** The handle as the comparison sees it: lowercase, no surrounding space. */
+    public function canonicalUsername(): ?string
+    {
+        $username = $this->getAttribute($this->usernameColumn());
+
+        return is_string($username) ? Username::normalise($username) : null;
+    }
+
+    /** The handle as its holder typed it. The column keeps the typed form; comparison never uses it. */
+    public function displayUsername(): ?string
+    {
+        $username = $this->getAttribute($this->usernameColumn());
+
+        return is_string($username) ? trim($username) : null;
+    }
+
+    /** The handle this account used before the current one, for a "previously known as" line; null for none. */
+    public function previouslyKnownAs(): ?string
+    {
+        return $this->previousUsernames(1)[0]->username ?? null;
     }
 
     /** Every per-account username fact, in one value. Never null. */
@@ -362,6 +525,16 @@ trait HasUsername
         }
 
         return (string) $id;
+    }
+
+    /** Read and clear who made the pending change and why, with the incoming handle. */
+    private function takePendingUsernameContext(?string $incoming): UsernameChangeContext
+    {
+        $context = new UsernameChangeContext($incoming, $this->pendingUsernameChangedBy, $this->pendingUsernameReason);
+        $this->pendingUsernameChangedBy = null;
+        $this->pendingUsernameReason = null;
+
+        return $context;
     }
 
     /** Read and clear the pending origin, so one save's origin never leaks into the next. */

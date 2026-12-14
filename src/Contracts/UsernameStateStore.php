@@ -8,6 +8,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Simtabi\Laranail\Username\Support\UsernameOrigin;
 use Simtabi\Laranail\Username\Support\UsernameSnapshot;
+use Simtabi\Laranail\Username\Support\UsernameChangeContext;
 
 /**
  * The per-account username facts: when the current username was set, where it came from, whether a
@@ -27,12 +28,15 @@ interface UsernameStateStore
      * forced-change flag, and prune to keep-N, in one transaction.
      *
      * @param ?string $outgoing the username that has just stopped being current; null for a first one
+     * @param ?UsernameChangeContext $context the incoming handle, who changed it and why; without the
+     *                                        incoming handle the state row keeps no lookalike skeleton
      */
     public function usernameChanged(
         Authenticatable $user,
         ?string $outgoing,
         UsernameOrigin $origin = UsernameOrigin::Chosen,
         ?CarbonImmutable $at = null,
+        ?UsernameChangeContext $context = null,
     ): void;
 
     /** @return bool true when this call flagged it, false when it was already flagged */
