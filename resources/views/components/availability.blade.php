@@ -22,7 +22,7 @@
     @if ($endpoint)
         <script>
             (() => {
-                const input = document.getElementById(@json($id));
+                const input = document.getElementById(@json($id, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT));
                 const status = input.parentElement.querySelector('[data-laranail-username-status]');
                 let timer = null;
                 let latest = 0;
@@ -38,10 +38,10 @@
 
                     timer = setTimeout(async () => {
                         const ticket = ++latest;
-                        const query = new URLSearchParams({ username: value, suggest: @json((int) $suggest) });
+                        const query = new URLSearchParams({ username: value, suggest: @json((int) $suggest, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) });
 
                         try {
-                            const response = await fetch(@json($endpoint) + '?' + query, { headers: { Accept: 'application/json' } });
+                            const response = await fetch(@json($endpoint, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) + '?' + query, { headers: { Accept: 'application/json' } });
 
                             if (ticket !== latest) {
                                 return;
@@ -58,13 +58,13 @@
                             const alternatives = data.suggestions ?? [];
 
                             status.textContent = data.available
-                                ? @json(__('laranail/username::messages.available'))
-                                : [...(reasons.length ? reasons : [@json(__('laranail/username::messages.not_available'))]), alternatives.length ? @json(__('laranail/username::messages.try')) + ' ' + alternatives.join(', ') : ''].filter(Boolean).join(' ');
+                                ? @json(__('laranail/username::messages.available'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)
+                                : [...(reasons.length ? reasons : [@json(__('laranail/username::messages.not_available'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)]), alternatives.length ? @json(__('laranail/username::messages.try'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) + ' ' + alternatives.join(', ') : ''].filter(Boolean).join(' ');
                             input.setAttribute('aria-invalid', data.available ? 'false' : 'true');
                         } catch (error) {
                             status.textContent = '';
                         }
-                    }, @json((int) $debounce));
+                    }, @json((int) $debounce, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT));
                 });
             })();
         </script>

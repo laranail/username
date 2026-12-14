@@ -48,7 +48,7 @@ All keys live under the flat `laranail.username.*`; the publishable file is
 | `reserved.routes` | `true` | Also reserve the first segment of every route the application registers |
 | `reserved.routes_except` | `[]` | Route segments to leave out of that reserve |
 | `api.limits` | `per_ip 20, per_account 60, global null` | Per-minute budgets of the `laranail-username` limiter |
-| `api.min_response_ms` | `0` | Pad each availability answer to this many milliseconds, to blunt timing probes |
+| `api.min_response_ms` | `0` | Pad each availability answer to this many milliseconds (at most 5000), to blunt timing probes |
 | `api.enabled` | `false` | Register the [REST API](tools/api.md) (`LARANAIL_USERNAME_API`) |
 | `api.prefix` | `'api/username'` | URL prefix |
 | `api.guest_middleware`, `api.middleware` | `['api','throttle:laranail-username']`, `['api','auth']` | Middleware of the guest and the account routes |

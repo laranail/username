@@ -45,6 +45,11 @@ final class RedirectFormerUsername
 
         $parameters = array_merge($route->originalParameters(), [$parameter => $current]);
 
-        return new RedirectResponse(route($name, [...$parameters, ...$request->query()]), 301);
+        // The query string is appended after the route builds its path, never merged into the route
+        // parameters: a `?user=` in the visitor's link would otherwise replace the handle.
+        $target = route($name, $parameters);
+        $query = $request->getQueryString();
+
+        return new RedirectResponse($query === null || $query === '' ? $target : $target . '?' . $query, 301);
     }
 }

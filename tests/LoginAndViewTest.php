@@ -66,3 +66,9 @@ it('renders a plain input, with no script, when there is no endpoint', function 
 it('points at a given endpoint instead of the shipped route', function (): void {
     expect(str_replace('\\/', '/', Blade::render('<x-laranail-username::availability url="/check-handle" />')))->toContain('/check-handle');
 });
+
+it('cannot be broken out of its script by an endpoint that contains a closing tag', function (): void {
+    $html = Blade::render('<x-laranail-username::availability url="/x</script><b>y" />');
+
+    expect($html)->not->toContain('/x</script><b>')->toContain('\u003C\/script\u003E');
+});

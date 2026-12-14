@@ -139,7 +139,7 @@ return [
      * The shipped throttle is the `laranail-username` limiter this package registers, built from
      * `limits`: requests a minute per IP address, per signed-in account, and in total across
      * everyone (null for no total). A scripted sweep from many addresses is bounded by `global`.
-     * `min_response_ms` pads every availability answer to at least that long, so a fast answer
+     * `min_response_ms` (capped at 5000) pads every availability answer to at least that long, so a fast answer
      * cannot say "taken"; 0 is off, because it holds a worker for the padding.
      */
     'api' => [

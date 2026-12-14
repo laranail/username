@@ -77,6 +77,18 @@ it('redirects an old address to the current one and serves the current one', fun
     $this->get('/@never-held')->assertNotFound();
 });
 
+it('cannot be steered to another profile by a query parameter named like the route parameter', function (): void {
+    Route::get('/@{user:username}', fn (FollowingUser $user): string => 'profile:' . strval($user->username))
+        ->name('profile')
+        ->middleware([SubstituteBindings::class, 'laranail-username-redirect:user']);
+    app('router')->getRoutes()->refreshNameLookups();
+
+    renamed();
+    FollowingUser::create(['email' => 'victim@example.com', 'username' => 'admin2']);
+
+    $this->get('/@ama?user=admin2&tab=posts')->assertStatus(301)->assertRedirect('/@kofi?tab=posts&user=admin2');
+});
+
 it('does not resolve a released handle for a model that did not opt in', function (): void {
     Route::get('/u/{user:username}', fn (User $user): string => strval($user->username))->middleware(SubstituteBindings::class);
 

@@ -23,7 +23,9 @@ final class AvailabilityController
         // difference, at the price of holding the worker, which is why it is off by default.
         $floor = config('laranail.username.api.min_response_ms', 0);
 
+        // Capped, so a typo cannot hold a worker for minutes.
         if (is_int($floor) && $floor > 0) {
+            $floor = min($floor, 5000);
             $remaining = ($floor * 1_000_000 - (hrtime(true) - $started)) / 1000;
 
             if ($remaining > 0) {
