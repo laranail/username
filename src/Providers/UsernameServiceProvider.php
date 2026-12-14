@@ -5,14 +5,18 @@ declare(strict_types=1);
 namespace Simtabi\Laranail\Username\Providers;
 
 use Random\Randomizer;
+use Illuminate\Http\Request;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Events\Dispatcher;
+use Illuminate\Support\Facades\RateLimiter;
 use Simtabi\Laranail\Package\Tools\Package;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Simtabi\Laranail\Username\UsernameManager;
 use Simtabi\Laranail\Username\Styles\NameStyle;
+use Simtabi\Laranail\Username\Support\Username;
 use Illuminate\Database\Events\MigrationStarted;
 use Simtabi\Laranail\Username\Styles\EmailStyle;
 use Simtabi\Laranail\Username\Styles\WordsStyle;
@@ -20,16 +24,23 @@ use Simtabi\Laranail\Username\Styles\RandomStyle;
 use Simtabi\Laranail\Username\Hooks\UsernameHooks;
 use Simtabi\Laranail\Username\Styles\StyleRegistry;
 use Simtabi\Laranail\Username\Builder\ReservedNames;
+use Simtabi\Laranail\Username\Commands\CheckCommand;
+use Simtabi\Laranail\Username\Commands\ClaimCommand;
 use Simtabi\Laranail\Username\Commands\PruneCommand;
 use Simtabi\Laranail\Username\Events\UsernameChanged;
 use Simtabi\Laranail\Username\Builder\ProfileRegistry;
+use Simtabi\Laranail\Username\Commands\ReleaseCommand;
+use Simtabi\Laranail\Username\Commands\BackfillCommand;
 use Simtabi\Laranail\Username\Contracts\TenantResolver;
+use Simtabi\Laranail\Username\Contracts\UsernameClaims;
 use Simtabi\Laranail\Username\Rules\UsernameNotReserved;
 use Simtabi\Laranail\Username\Tenancy\NullTenantResolver;
 use Simtabi\Laranail\Username\Rules\UsernameChangeAllowed;
 use Simtabi\Laranail\Package\Tools\Database\MigrationGuard;
 use Simtabi\Laranail\Username\Contracts\UsernameStateStore;
 use Simtabi\Laranail\Username\Generation\UsernameGenerator;
+use Simtabi\Laranail\Username\Claims\EloquentUsernameClaims;
+use Simtabi\Laranail\Username\Commands\ImportAuthKitCommand;
 use Simtabi\Laranail\Username\Events\UsernameChangeRequired;
 use Simtabi\Laranail\Package\Tools\Database\GuardedOperation;
 use Simtabi\Laranail\Package\Tools\Listeners\GuardMigrations;
@@ -41,6 +52,7 @@ use Simtabi\Laranail\Username\Stores\EloquentUsernameHistoryStore;
 use Simtabi\Laranail\Package\Tools\Providers\PackageServiceProvider;
 use Simtabi\Laranail\Username\AuthKit\ForwardAuthKitUsernameChanged;
 use Simtabi\Laranail\Username\Http\Middleware\RequireUsernameChange;
+use Simtabi\Laranail\Username\Http\Middleware\RedirectFormerUsername;
 use Simtabi\Laranail\Username\Availability\EloquentUsernameAvailability;
 
 class UsernameServiceProvider extends PackageServiceProvider
@@ -49,7 +61,8 @@ class UsernameServiceProvider extends PackageServiceProvider
     {
         $package
             ->name('laranail/username')
-            ->hasTranslations();
+            ->hasTranslations()
+            ->hasViews();
     }
 
     public function registeringPackage(): void
@@ -77,6 +90,7 @@ class UsernameServiceProvider extends PackageServiceProvider
         });
 
         $this->app->singletonIf(UsernameHistoryStore::class, EloquentUsernameHistoryStore::class);
+        $this->app->singletonIf(UsernameClaims::class, EloquentUsernameClaims::class);
 
         $this->registerBuilderAndGeneration();
 
@@ -97,6 +111,7 @@ class UsernameServiceProvider extends PackageServiceProvider
         $this->registerValidationBridge();
         $this->registerMiddlewareAlias();
         $this->registerAlerts();
+        $this->registerRateLimiter();
         $this->registerApi();
         $this->registerAuthKitAdapter();
 
@@ -111,7 +126,7 @@ class UsernameServiceProvider extends PackageServiceProvider
                 $this->package->getNamespacedPublishTag('migrations'),
             );
 
-            $this->commands([PruneCommand::class]);
+            $this->commands([PruneCommand::class, CheckCommand::class, ReleaseCommand::class, ClaimCommand::class, BackfillCommand::class, ImportAuthKitCommand::class]);
         }
     }
 
@@ -162,13 +177,47 @@ class UsernameServiceProvider extends PackageServiceProvider
             }
         }
 
-        return $names;
+        return [...$names, ...$this->routeSegments($config)];
+    }
+
+    /**
+     * The first path segment of every registered route, so `/billing` or `/pricing` cannot be
+     * claimed as a profile address that the application's own route would then shadow or lose to.
+     * Read when the names are first needed, which is after the routes are registered; a route
+     * added later is not seen. A segment that is a parameter has no fixed name and is skipped.
+     *
+     * @return list<string>
+     */
+    private function routeSegments(Repository $config): array
+    {
+        if ($config->get('laranail.username.reserved.routes', true) !== true) {
+            return [];
+        }
+
+        $except = $config->get('laranail.username.reserved.routes_except', []);
+        $except = is_array($except) ? array_map(static fn (mixed $name): string => strtolower((string) (is_scalar($name) ? $name : '')), $except) : [];
+
+        $segments = [];
+
+        foreach ($this->app->make(Router::class)->getRoutes()->getRoutes() as $route) {
+            $segment = strtolower(explode('/', ltrim($route->uri(), '/'), 2)[0]);
+
+            if ($segment === '' || str_starts_with($segment, '{') || in_array($segment, $except, true)) {
+                continue;
+            }
+
+            $segments[$segment] = $segment;
+        }
+
+        return array_values($segments);
     }
 
     /** `laranail-username-change` is the middleware alias, vendor-scoped so no bare name is claimed. */
     private function registerMiddlewareAlias(): void
     {
-        $this->app->make(Router::class)->aliasMiddleware('laranail-username-change', RequireUsernameChange::class);
+        $router = $this->app->make(Router::class);
+        $router->aliasMiddleware('laranail-username-change', RequireUsernameChange::class);
+        $router->aliasMiddleware('laranail-username-redirect', RedirectFormerUsername::class);
     }
 
     private function registerAlerts(): void
@@ -201,6 +250,32 @@ class UsernameServiceProvider extends PackageServiceProvider
 
         $this->app->bind($contract, AuthKitUsernameHistory::class);
         $this->app->make(Dispatcher::class)->listen($event, [ForwardAuthKitUsernameChanged::class, 'handle']);
+    }
+
+    /**
+     * The `laranail-username` limiter the guest routes sit behind: a budget per address, one per
+     * signed-in account, and an optional total, so a sweep spread over many addresses still ends.
+     */
+    private function registerRateLimiter(): void
+    {
+        RateLimiter::for('laranail-username', function (Request $request): array {
+            $limits = config('laranail.username.api.limits', []);
+            $limits = is_array($limits) ? $limits : [];
+            $per = static fn (string $key, int $default): int => is_int($limits[$key] ?? null) && $limits[$key] > 0 ? $limits[$key] : $default;
+
+            $rules = [Limit::perMinute($per('per_ip', 20))->by('laranail-username:ip:' . $request->ip())];
+            $user = $request->user();
+
+            if ($user !== null) {
+                $rules[] = Limit::perMinute($per('per_account', 60))->by('laranail-username:account:' . Username::text($user->getAuthIdentifier()));
+            }
+
+            if (is_int($limits['global'] ?? null) && $limits['global'] > 0) {
+                $rules[] = Limit::perMinute($limits['global'])->by('laranail-username:all');
+            }
+
+            return $rules;
+        });
     }
 
     private function registerApi(): void

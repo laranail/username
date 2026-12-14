@@ -71,6 +71,10 @@ abstract class TestCase extends Orchestra
         $app['config']->set('database.connections.testing', $this->connectionConfig());
         // The package reads the application's own user model from the framework's auth config.
         $app['config']->set('auth.providers.users.model', User::class);
+        // The framework defaults both to `database`, whose tables this suite never migrates. sqlite
+        // hid that; a real server does not.
+        $app['config']->set('queue.default', 'sync');
+        $app['config']->set('cache.default', 'array');
         // The API and the alerts are off by default; the suite turns them on so their routes and
         // listeners exist. A test asserts the shipped defaults separately.
         $app['config']->set('laranail.username.api.enabled', true);

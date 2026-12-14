@@ -12,6 +12,12 @@ parameters:
     scanFiles:
         - tests/Fixtures/AuthKit/UsernameHistoryInterface.php
         - tests/Fixtures/AuthKit/UsernameChanged.php
+        - tests/Fixtures/AuthKit/AccountKey.php
+
+    # A verbatim copy of authkit's file: analysing it would mean editing it, and the drift test forbids that.
+    excludePaths:
+        analyse:
+            - tests/Fixtures/AuthKit/AccountKey.php
 
     treatPhpDocTypesAsCertain: false
 

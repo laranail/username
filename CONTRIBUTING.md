@@ -32,11 +32,11 @@ style fixes rather than reporting them.
 
 ## Supported versions
 
-PHP `^8.4.1 || ^8.5` on Laravel `^13.0`. The test matrix runs PHP 8.4 / 8.5 on Ubuntu and
+PHP `^8.5` on Laravel `^13.0`. The test matrix runs PHP 8.5 (required) and 8.6 (informational) on Ubuntu and
 Windows, under both `prefer-lowest` and `prefer-stable`. Code must work on the floor of that
 range, not just the version installed locally — `prefer-lowest` exists to catch exactly that.
 
-The floor comes from the laranail foundation packages, which are `^8.4.1` and Laravel 13 only.
+The floor comes from the laranail foundation packages, which are Laravel 13 only; this package raised its own floor to PHP 8.5 on 2026-12-14.
 PHP 8.3 and Laravel 12 were supported before that adoption and are not now.
 
 ## Tests are the specification

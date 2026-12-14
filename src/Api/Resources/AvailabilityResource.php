@@ -15,9 +15,10 @@ final class AvailabilityResource extends JsonResource
     public function toArray(Request $request): array
     {
         return [
-            'username'   => $this->resource->username,
-            'available'  => $this->resource->available,
-            'violations' => $this->resource->violations,
+            'username'    => $this->resource->username,
+            'available'   => $this->resource->available,
+            'violations'  => $this->resource->violations,
+            'suggestions' => $this->when($this->resource->suggestions !== null, $this->resource->suggestions),
         ];
     }
 }

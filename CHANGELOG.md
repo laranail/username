@@ -7,8 +7,24 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- **PHP floor raised to `^8.5`** (was `^8.4.1 || ^8.5`). The test matrix is now 8.5 (required) and 8.6 (informational), and the 8.4-only step that dropped `laranail/validation` is gone.
+
 ### Added
 
+- **Hardening and the rest of the gap list** (all on the existing tables plus two migrations):
+  - **Lookalikes**: `NormalisationPolicy` and `ScriptsPolicy` on unicode profiles (invalid encoding, invisible characters, NFKC, mixed scripts), and a stored `skeleton` so a lookalike of a held or reserved handle is `Taken` or `Reserved` (`confusables.enabled`).
+  - **Anti-enumeration**: the `laranail-username` rate limiter (`api.limits`), `api.min_response_ms` padding, and `suggest` on the availability endpoint.
+  - **Reserved routes**: the first segment of every registered route is reserved (`reserved.routes`, `reserved.routes_except`).
+  - **Old handles**: `whereUsername`, `whereFormerUsername`, `findByUsername`, opt-in route binding (`usernameFollowsRenames`), and the `laranail-username-redirect` 301 middleware.
+  - **References**: `UsernameHooks::rewriteReferences()` with the `RewritesUsernameReferences` contract and a queued job.
+  - **Display versus canonical**: `displayUsername()`, `canonicalUsername()`, `previouslyKnownAs()`.
+  - **Audit**: `changeUsername(..., ?Authenticatable $by, ?string $reason)` records who and why on the release; `UsernameRelease` gains `changedByType`, `changedById`, `reason`; `UsernameRefused` event (reason and codes, never the handle); `UsernameChangeRefused::$reason`.
+  - **Claims and holds**: `UsernameClaims`, `laranail::username.claim`, `hold_after_delete_days`, `laranail::username.release`.
+  - **Commands**: `check`, `backfill`, `import-authkit`, `claim`, `release`; `prune` also sweeps expired holds.
+  - **Integration**: `LoginByUsername` for Fortify and an `availability` Blade component.
+  - Contract changes: `UsernameStateStore::usernameChanged()` takes an optional `UsernameChangeContext`; `UsernameManager` takes `UsernameClaims`; optional `UsernameReservations` capability on the store (custom stores keep working without it).
 - **`laranail/authkit` adapter**: `AuthKitUsernameHistory` answers authkit's `UsernameHistoryInterface` from this package's stores, and `ForwardAuthKitUsernameChanged` re-announces authkit's event as this package's `UsernameChanged` (origin `chosen`, no handle). Off by default (`LARANAIL_USERNAME_AUTHKIT`), bound once at boot only when authkit is installed, and authkit stays a `suggest`.
 - Initial release: everything an account's username needs, the counterpart of `laranail/password-history`.
   - **Policies and profiles**: a fluent `UsernameBuilder` (and the same as config) producing an immutable

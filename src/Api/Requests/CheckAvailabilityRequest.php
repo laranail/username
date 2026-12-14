@@ -16,7 +16,16 @@ final class CheckAvailabilityRequest extends FormRequest
     /** @return array<string, list<string>> */
     public function rules(): array
     {
-        return ['username' => ['required', 'string', 'max:255']];
+        return [
+            'username' => ['required', 'string', 'max:255'],
+            // How many free alternatives to return when the handle is not available. 0 returns none.
+            'suggest' => ['nullable', 'integer', 'min:0', 'max:5'],
+        ];
+    }
+
+    public function suggestions(): int
+    {
+        return $this->integer('suggest', 0);
     }
 
     public function toData(): string

@@ -8,9 +8,11 @@ use Illuminate\Support\Str;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Simtabi\Laranail\Username\Support\Confusables;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Simtabi\Laranail\Username\Contracts\UsernameHolder;
 use Simtabi\Laranail\Username\Contracts\UsernameHistoryStore;
+use Simtabi\Laranail\Username\Contracts\UsernameReservations;
 
 /**
  * Taken means a live account (soft-deleted ones included: a handle is not free because its holder
@@ -38,7 +40,18 @@ final readonly class EloquentUsernameAvailability implements UsernameAvailabilit
             }
         }
 
-        return $this->history->heldByAnother($normalised, $for) ? Availability::Reserved : Availability::Available;
+        if ($this->history->heldByAnother($normalised, $for)) {
+            return Availability::Reserved;
+        }
+
+        // A handle that looks like one somebody holds, or just released, is that handle for the
+        // purpose of impersonation. Needs a store that keeps skeletons; a custom store that does
+        // not simply gets the exact-match behaviour it always had.
+        if ($this->config->get('laranail.username.confusables.enabled', true) === true && $this->history instanceof UsernameReservations) {
+            return $this->history->confusableWith(Confusables::skeleton($normalised), $for) ?? Availability::Available;
+        }
+
+        return Availability::Available;
     }
 
     /** @param class-string<UsernameHolder&Model> $class */

@@ -10,14 +10,18 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Simtabi\Laranail\Username\Support\Username;
+use Simtabi\Laranail\Username\Support\Confusables;
 use Simtabi\Laranail\Username\Models\UsernameState;
 use Simtabi\Laranail\Username\Models\UsernameHistory;
 use Simtabi\Laranail\Username\Support\UsernameOrigin;
 use Simtabi\Laranail\Username\Support\UsernameRelease;
 use Simtabi\Laranail\Username\Contracts\TenantResolver;
 use Simtabi\Laranail\Username\Support\UsernameSnapshot;
+use Simtabi\Laranail\Username\Availability\Availability;
 use Simtabi\Laranail\Username\Contracts\UsernameStateStore;
+use Simtabi\Laranail\Username\Support\UsernameChangeContext;
 use Simtabi\Laranail\Username\Contracts\UsernameHistoryStore;
+use Simtabi\Laranail\Username\Contracts\UsernameReservations;
 use Simtabi\Laranail\Username\Contracts\UsernameHistoryTenancy;
 
 /**
@@ -31,7 +35,7 @@ use Simtabi\Laranail\Username\Contracts\UsernameHistoryTenancy;
  * `heldByAnother()`, which asks about OTHER accounts' rows and must stay inside the asker's tenant,
  * because the same handle in two tenants belongs to two people.
  */
-final class EloquentUsernameHistoryStore implements UsernameHistoryStore, UsernameHistoryTenancy, UsernameStateStore
+final class EloquentUsernameHistoryStore implements UsernameHistoryStore, UsernameHistoryTenancy, UsernameReservations, UsernameStateStore
 {
     public function __construct(private readonly TenantResolver $tenants) {}
 
@@ -53,6 +57,9 @@ final class EloquentUsernameHistoryStore implements UsernameHistoryStore, Userna
                     releasedAt: $releasedAt,
                     setAt: $this->time($row->getAttribute('set_at')),
                     origin: UsernameOrigin::tryParse($row->getAttribute('origin')),
+                    changedByType: $this->text($row->getAttribute('changed_by_type')),
+                    changedById: $this->text($row->getAttribute('changed_by_id')),
+                    reason: $this->text($row->getAttribute('reason')),
                 );
             }
         }
@@ -60,7 +67,7 @@ final class EloquentUsernameHistoryStore implements UsernameHistoryStore, Userna
         return $releases;
     }
 
-    public function record(Authenticatable $user, string $username): void
+    public function record(Authenticatable $user, string $username, ?UsernameChangeContext $context = null): void
     {
         $username = Username::normalise($username);
 
@@ -81,13 +88,18 @@ final class EloquentUsernameHistoryStore implements UsernameHistoryStore, Userna
         $state = $this->state($user);
 
         $model = new UsernameHistory([
-            'user_type'   => $this->morphType($user),
-            'user_id'     => $user->getAuthIdentifier(),
-            'username'    => $username,
-            'set_at'      => $state?->getAttribute('set_at'),
-            'origin'      => $state?->getAttribute('origin'),
-            'tenant_id'   => $state?->getAttribute('tenant_id') ?? $this->tenants->currentTenantId($user),
-            'released_at' => now(),
+            'user_type'       => $this->morphType($user),
+            'user_id'         => $user->getAuthIdentifier(),
+            'username'        => $username,
+            'set_at'          => $state?->getAttribute('set_at'),
+            'origin'          => $state?->getAttribute('origin'),
+            'tenant_id'       => $state?->getAttribute('tenant_id') ?? $this->tenants->currentTenantId($user),
+            'released_at'     => now(),
+            'skeleton'        => $this->skeleton($username),
+            'changed_by_type' => $context?->changedBy instanceof Authenticatable ? $this->morphType($context->changedBy) : null,
+            'changed_by_id'   => $context?->changedBy instanceof Authenticatable ? Username::text($context->changedBy->getAuthIdentifier()) : null,
+            'reason'          => $context?->reason,
+            'reserved_until'  => $context?->reservedUntil,
         ]);
         $model->save();
 
@@ -110,6 +122,8 @@ final class EloquentUsernameHistoryStore implements UsernameHistoryStore, Userna
             // A release inside the reserve window is what keeps a handle refused to everyone else,
             // so removing one early would release the handle early. With no window, nothing is held.
             ->when($days > 0, fn (Builder $query) => $query->where('released_at', '<', now()->subDays($days)))
+            // A hold set at deletion is the same kind of promise as the window.
+            ->where(fn (Builder $query) => $query->whereNull('reserved_until')->orWhere('reserved_until', '<', now()))
             ->delete();
 
         return is_numeric($deleted) ? (int) $deleted : 0;
@@ -125,35 +139,80 @@ final class EloquentUsernameHistoryStore implements UsernameHistoryStore, Userna
     public function heldByAnother(string $username, ?Authenticatable $user = null): bool
     {
         $username = Username::normalise($username);
-        $days = $this->reserveDays();
 
         // Zero reserves nothing. It must short-circuit rather than drop the window from the query:
-        // a query with no floor would reserve every handle ever released.
-        if ($username === '' || $days === 0) {
+        // a query with no floor would reserve every handle ever released. A hold set at deletion
+        // is the one thing that can still reserve a handle with the window at zero, so that case
+        // goes on to the query.
+        if ($username === '') {
             return false;
+        }
+
+        return $this->releasedByAnother(UsernameHistory::query()->where('username', $username), $user)->exists();
+    }
+
+    public function confusableWith(string $skeleton, ?Authenticatable $user = null): ?Availability
+    {
+        if ($skeleton === '') {
+            return null;
         }
 
         $tenant = $this->tenants->currentTenantId($user);
 
-        $query = UsernameHistory::query()
-            ->where('username', $username)
-            ->where('released_at', '>=', now()->subDays($days))
+        $live = UsernameState::query()
+            ->where('skeleton', $skeleton)
             ->when(
                 $tenant === null,
                 fn (Builder $query) => $query->whereNull('tenant_id'),
                 fn (Builder $query) => $query->where('tenant_id', $tenant),
             );
 
-        // Another account's release only: the asker's own earlier handles never count against them.
         if ($user instanceof Authenticatable) {
-            $query->whereNot(
+            $live->whereNot(
                 fn (Builder $own) => $own
                     ->where('user_type', $this->morphType($user))
                     ->where('user_id', $user->getAuthIdentifier()),
             );
         }
 
-        return $query->exists();
+        if ($live->exists()) {
+            return Availability::Taken;
+        }
+
+        return $this->releasedByAnother(UsernameHistory::query()->where('skeleton', $skeleton), $user)->exists()
+            ? Availability::Reserved
+            : null;
+    }
+
+    public function holdAccount(Authenticatable $user, ?string $current, DateTimeInterface $until): void
+    {
+        UsernameHistory::query()->getConnection()->transaction(function () use ($user, $current, $until): void {
+            if (is_string($current) && Username::normalise($current) !== '') {
+                $this->record($user, $current, new UsernameChangeContext(reservedUntil: $until));
+            }
+
+            $this->query($user)->update(['reserved_until' => $until]);
+        });
+    }
+
+    public function sweepExpiredHolds(): int
+    {
+        $days = $this->reserveDays();
+
+        $deleted = UsernameHistory::query()
+            ->whereNotNull('reserved_until')
+            ->where('reserved_until', '<', now())
+            ->when($days > 0, fn (Builder $query) => $query->where('released_at', '<', now()->subDays($days)))
+            ->delete();
+
+        return is_numeric($deleted) ? (int) $deleted : 0;
+    }
+
+    public function freeHandle(string $username): int
+    {
+        $deleted = UsernameHistory::query()->where('username', Username::normalise($username))->delete();
+
+        return is_numeric($deleted) ? (int) $deleted : 0;
     }
 
     public function snapshot(Authenticatable $user): UsernameSnapshot
@@ -184,15 +243,16 @@ final class EloquentUsernameHistoryStore implements UsernameHistoryStore, Userna
         ?string $outgoing,
         UsernameOrigin $origin = UsernameOrigin::Chosen,
         ?CarbonImmutable $at = null,
+        ?UsernameChangeContext $context = null,
     ): void {
         $at ??= now()->toImmutable();
 
         // One transaction, on the one connection both tables share. A crash between the archive
         // write and the state write would otherwise leave a state row describing a username with no
         // release behind it.
-        UsernameState::query()->getConnection()->transaction(function () use ($user, $outgoing, $origin, $at): void {
+        UsernameState::query()->getConnection()->transaction(function () use ($user, $outgoing, $origin, $at, $context): void {
             if (is_string($outgoing) && $outgoing !== '') {
-                $this->record($user, $outgoing);
+                $this->record($user, $outgoing, $context);
             }
 
             // upsert against unique(user_type, user_id), never firstOrCreate: the index is the
@@ -204,6 +264,7 @@ final class EloquentUsernameHistoryStore implements UsernameHistoryStore, Userna
                     'tenant_id' => $this->tenants->currentTenantId($user),
                     'set_at'    => $at,
                     'origin'    => $origin->value,
+                    'skeleton'  => is_string($context?->incoming) ? $this->skeleton($context->incoming) : null,
                     // A new username satisfies a forced change, so the flag clears with it.
                     'change_required_at'     => null,
                     'change_required_reason' => null,
@@ -211,7 +272,7 @@ final class EloquentUsernameHistoryStore implements UsernameHistoryStore, Userna
                     'updated_at'             => $at,
                 ]],
                 ['user_type', 'user_id'],
-                ['tenant_id', 'set_at', 'origin', 'change_required_at', 'change_required_reason', 'updated_at'],
+                ['tenant_id', 'set_at', 'origin', 'skeleton', 'change_required_at', 'change_required_reason', 'updated_at'],
             );
         });
     }
@@ -270,6 +331,45 @@ final class EloquentUsernameHistoryStore implements UsernameHistoryStore, Userna
     }
 
     /**
+     * Narrow a query over releases to the ones that hold a handle against $user: another account's,
+     * inside the tenant, and still reserved (inside the window, or under a hold set at deletion).
+     *
+     * @param Builder<UsernameHistory> $query
+     *
+     * @return Builder<UsernameHistory>
+     */
+    private function releasedByAnother(Builder $query, ?Authenticatable $user): Builder
+    {
+        $days = $this->reserveDays();
+        $tenant = $this->tenants->currentTenantId($user);
+
+        $query
+            ->where(function (Builder $held) use ($days): void {
+                $held->where('reserved_until', '>=', now());
+
+                if ($days > 0) {
+                    $held->orWhere('released_at', '>=', now()->subDays($days));
+                }
+            })
+            ->when(
+                $tenant === null,
+                fn (Builder $query) => $query->whereNull('tenant_id'),
+                fn (Builder $query) => $query->where('tenant_id', $tenant),
+            );
+
+        // Another account's release only: the asker's own earlier handles never count against them.
+        if ($user instanceof Authenticatable) {
+            $query->whereNot(
+                fn (Builder $own) => $own
+                    ->where('user_type', $this->morphType($user))
+                    ->where('user_id', $user->getAuthIdentifier()),
+            );
+        }
+
+        return $query;
+    }
+
+    /**
      * The cooldown is about how recently the holder CHOSE a username, so it runs only from a
      * chosen one: a handle the system generated at signup, or an administrator set, leaves the
      * holder free to pick their own straight away.
@@ -318,6 +418,17 @@ final class EloquentUsernameHistoryStore implements UsernameHistoryStore, Userna
     private function time(mixed $value): ?CarbonImmutable
     {
         return $value instanceof DateTimeInterface ? CarbonImmutable::instance($value) : null;
+    }
+
+    /** The lookalike skeleton to store, or null when lookalike protection is off. */
+    private function skeleton(string $username): ?string
+    {
+        return config('laranail.username.confusables.enabled', true) === true ? Confusables::skeleton($username) : null;
+    }
+
+    private function text(mixed $value): ?string
+    {
+        return is_string($value) && $value !== '' ? $value : null;
     }
 
     private function keep(): int

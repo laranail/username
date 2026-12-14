@@ -29,7 +29,7 @@ final class ChangeUsernameRequest extends FormRequest
             'username' => [
                 'required',
                 'string',
-                new UsernameMatchesProfile($manager, $profile),
+                new UsernameMatchesProfile($manager, $profile, $user),
                 new UsernameIsAvailable($availability, $user),
             ],
         ];

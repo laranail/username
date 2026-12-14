@@ -54,7 +54,7 @@
         }
     ],
     "require": {
-        "php": "^8.4.1 || ^8.5",
+        "php": "^8.5",
         "illuminate/bus": "^13.0",
         "illuminate/contracts": "^13.0",
         "illuminate/database": "^13.0",
@@ -81,6 +81,7 @@
         "laranail/validation": "^0.1"
     },
     "suggest": {
+        "ext-intl": "Required for the NFKC normalisation check on profiles that allow non-ASCII letters.",
         "laranail/authkit": "^0.1 — set LARANAIL_USERNAME_AUTHKIT=true to answer authkit's username history from this package.",
         "laranail/validation": "^0.1 — compose into the fluent username() builder as ->notReserved() and ->changeable()."
     },

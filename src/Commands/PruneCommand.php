@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Simtabi\Laranail\Console\Tools\Commands\Command;
 use Simtabi\Laranail\Username\Contracts\UsernameHistoryStore;
+use Simtabi\Laranail\Username\Contracts\UsernameReservations;
 use Simtabi\Laranail\Console\Tools\Commands\Concerns\SupportsNamespacedNames;
 
 /**
@@ -58,6 +59,13 @@ final class PruneCommand extends Command
 
             $removed += $store->prune($user, $keep);
             $users++;
+        }
+
+        // Holds kept for deleted accounts have no account left to prune them through.
+        $holds = $store instanceof UsernameReservations ? $store->sweepExpiredHolds() : 0;
+
+        if ($holds > 0) {
+            $this->info("Swept {$holds} expired hold" . ($holds === 1 ? '' : 's') . ' kept for deleted accounts.');
         }
 
         $this->info("Pruned {$removed} entr" . ($removed === 1 ? 'y' : 'ies') . " across {$users} user" . ($users === 1 ? '' : 's') . ", keeping {$keep} per user.");

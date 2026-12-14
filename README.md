@@ -8,7 +8,7 @@
 
 > Everything an account's username needs: a configurable builder with policies and named profiles, generation in several styles, availability checks, history and tracking with a reserve window and a change cooldown, events, hooks, alerts and an optional REST API, all as one trait on your user model.
 
-Targets PHP `^8.4.1 || ^8.5` on Laravel `^13`. No dependencies beyond `illuminate/*` and the laranail foundation. Counterpart of [`laranail/password-history`](https://github.com/laranail/password-history).
+Targets PHP `^8.5` on Laravel `^13`. No dependencies beyond `illuminate/*` and the laranail foundation. Counterpart of [`laranail/password-history`](https://github.com/laranail/password-history).
 
 ## Install
 
@@ -101,12 +101,15 @@ policy errors and the API **never name a reserved word or another account**, and
 - [The history rules](docs/tools/rules.md) — `UsernameNotReserved`, `UsernameChangeAllowed`, the validation macros
 - [`RequireUsernameChange`](docs/tools/middleware.md) — hold a flagged account at the rename form
 - [Relationships](docs/tools/relationships.md) — the morph relations, the scopes, relation versus store
+- [Lookalikes and invisible characters](docs/tools/confusables.md) — NFKC, mixed scripts, the skeleton check
+- [Claims and deletion holds](docs/tools/claims-and-holds.md) — a vetted account holds a reserved name; deleted handles stay reserved
+- [Artisan commands](docs/tools/commands.md) — `check`, `backfill`, `import-authkit`, `claim`, `release`
 - [`laranail::username.prune`](docs/tools/prune.md) — the schedulable keep-N sweep
 - [Rollback](docs/tools/rollback.md) — why `migrate:rollback` refuses outside development
 
 ### Recipes
 
-- [A sign-up flow with suggestions](docs/recipes/signup-flow.md) · [Registration and the profile form](docs/recipes/registration-and-profile.md) · [Forcing a rename](docs/recipes/forced-rename.md) · [Using it with authkit](docs/recipes/authkit.md) · [Redirecting an old handle](docs/recipes/old-handle-redirects.md) · [Multi-tenancy](docs/recipes/tenancy.md) · [Your own store](docs/recipes/custom-store.md)
+- [A sign-up flow with suggestions](docs/recipes/signup-flow.md) · [Registration and the profile form](docs/recipes/registration-and-profile.md) · [Forcing a rename](docs/recipes/forced-rename.md) · [Using it with authkit](docs/recipes/authkit.md) · [Redirecting an old handle](docs/recipes/old-handle-redirects.md) · [Multi-tenancy](docs/recipes/tenancy.md) · [Your own store](docs/recipes/custom-store.md) · [Signing in by username](docs/recipes/login-by-username.md) · [An availability input](docs/recipes/availability-input.md) · [Rewriting references](docs/recipes/rewrite-references.md)
 
 ## Sister packages
 

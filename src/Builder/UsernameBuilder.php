@@ -7,9 +7,11 @@ namespace Simtabi\Laranail\Username\Builder;
 use InvalidArgumentException;
 use Simtabi\Laranail\Username\Policies\LengthPolicy;
 use Simtabi\Laranail\Username\Policies\PatternPolicy;
+use Simtabi\Laranail\Username\Policies\ScriptsPolicy;
 use Simtabi\Laranail\Username\Policies\UsernamePolicy;
 use Simtabi\Laranail\Username\Policies\CharactersPolicy;
 use Simtabi\Laranail\Username\Policies\BlockedTermsPolicy;
+use Simtabi\Laranail\Username\Policies\NormalisationPolicy;
 use Simtabi\Laranail\Username\Policies\ReservedWordsPolicy;
 
 /**
@@ -200,6 +202,13 @@ final class UsernameBuilder
             new LengthPolicy($this->min, $this->max),
             new CharactersPolicy($this->separators, $this->startWithLetter, $this->numericOnly, $this->unicode),
         ];
+
+        // Lookalike and invisible-character protection, for the profiles that let non-ASCII letters
+        // in. An ASCII profile refuses all of it through CharactersPolicy.
+        if ($this->unicode) {
+            $policies[] = new NormalisationPolicy;
+            $policies[] = new ScriptsPolicy;
+        }
 
         if ($this->reserved !== []) {
             $policies[] = new ReservedWordsPolicy($this->reserved);

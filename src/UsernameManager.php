@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace Simtabi\Laranail\Username;
 
 use Illuminate\Contracts\Auth\Authenticatable;
+use Simtabi\Laranail\Username\Support\Violation;
 use Simtabi\Laranail\Username\Hooks\UsernameHooks;
 use Simtabi\Laranail\Username\Support\UsernameCheck;
 use Simtabi\Laranail\Username\Builder\ProfileRegistry;
 use Simtabi\Laranail\Username\Builder\UsernameProfile;
+use Simtabi\Laranail\Username\Contracts\UsernameClaims;
 use Simtabi\Laranail\Username\Generation\GenerationInput;
 use Simtabi\Laranail\Username\Generation\UsernameGenerator;
 use Simtabi\Laranail\Username\Availability\UsernameAvailability;
@@ -25,6 +27,7 @@ final readonly class UsernameManager
         private UsernameAvailability $availability,
         private UsernameGenerator $generator,
         private UsernameHooks $hooks,
+        private UsernameClaims $claims,
     ) {}
 
     public function profile(?string $name = null): UsernameProfile
@@ -42,16 +45,56 @@ final readonly class UsernameManager
         return $this->hooks;
     }
 
-    /** Policies and availability for a candidate, as the account `$for` would see them. */
-    public function check(string $candidate, ?Authenticatable $for = null, ?string $profile = null): UsernameCheck
+    public function claims(): UsernameClaims
+    {
+        return $this->claims;
+    }
+
+    /**
+     * The profile's violations for a candidate, as the account `$for` would see them: an account
+     * with an approved claim on a reserved name is not refused for reserving it.
+     *
+     * @return list<Violation>
+     */
+    public function violations(string $candidate, ?Authenticatable $for = null, ?string $profile = null): array
     {
         $profile = $this->profiles->get($profile);
         $normalised = $profile->normalise($candidate);
+        $violations = $profile->violations($normalised);
+
+        $reserved = array_filter($violations, static fn (Violation $violation): bool => $violation->code === 'reserved_word');
+
+        if ($reserved !== [] && $for instanceof Authenticatable && $this->claims->holds($for, $normalised)) {
+            return array_values(array_filter($violations, static fn (Violation $violation): bool => $violation->code !== 'reserved_word'));
+        }
+
+        return $violations;
+    }
+
+    /**
+     * Policies and availability for a candidate, as the account `$for` would see them. With
+     * `$suggest` above zero and a candidate that does not pass, up to that many free alternatives
+     * built from the candidate come back on the result, so a form needs one request, not two.
+     */
+    public function check(string $candidate, ?Authenticatable $for = null, ?string $profile = null, int $suggest = 0): UsernameCheck
+    {
+        $normalised = $this->profiles->get($profile)->normalise($candidate);
+
+        $check = new UsernameCheck(
+            $normalised,
+            $this->violations($normalised, $for, $profile),
+            $this->availability->check($normalised, $for),
+        );
+
+        if ($suggest < 1 || $check->passes()) {
+            return $check;
+        }
 
         return new UsernameCheck(
-            $normalised,
-            $profile->violations($normalised),
-            $this->availability->check($normalised, $for),
+            $check->normalised,
+            $check->violations,
+            $check->availability,
+            $this->generator->suggest(new GenerationInput(seed: $normalised), $suggest, $profile, null, $for),
         );
     }
 

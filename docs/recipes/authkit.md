@@ -73,6 +73,17 @@ The contract tests keep two verbatim copies of the authkit files the adapter nam
 runs without authkit installed; `AuthKitDriftTest` compares them with a sibling `authkit` checkout (or
 `AUTHKIT_PATH`) and fails when they differ.
 
+## Importing authkit's existing history
+
+Before switching the adapter on, copy what authkit already holds so no handle is released by the switch:
+
+```bash
+php artisan laranail::username.import-authkit --dry-run
+php artisan laranail::username.import-authkit
+```
+
+The adapter path passes no incoming handle, so rows it records carry no lookalike skeleton; the import fills one.
+
 ---
 
 [← Docs index](../../README.md#documentation)

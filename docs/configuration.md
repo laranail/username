@@ -42,9 +42,16 @@ All keys live under the flat `laranail.username.*`; the publishable file is
 | `alerts.enabled` | `false` | Send [alerts](tools/alerts.md) (`LARANAIL_USERNAME_ALERTS`) |
 | `alerts.channels` | `['mail', 'database']` | Notification channels |
 | `alerts.origins` | `['chosen', 'admin']` | Which changes alert the holder |
+| `hold_after_delete_days` | `null` | Days a deleted account's handles stay reserved; `null` purges at once, see [claims and holds](tools/claims-and-holds.md) |
+| `claims_table` | `'username_claims'` | Table of approved claims on reserved names |
+| `confusables.enabled` | `true` | Treat a lookalike of a held or reserved handle as taken or reserved, see [lookalikes](tools/confusables.md) |
+| `reserved.routes` | `true` | Also reserve the first segment of every route the application registers |
+| `reserved.routes_except` | `[]` | Route segments to leave out of that reserve |
+| `api.limits` | `per_ip 20, per_account 60, global null` | Per-minute budgets of the `laranail-username` limiter |
+| `api.min_response_ms` | `0` | Pad each availability answer to this many milliseconds (at most 5000), to blunt timing probes |
 | `api.enabled` | `false` | Register the [REST API](tools/api.md) (`LARANAIL_USERNAME_API`) |
 | `api.prefix` | `'api/username'` | URL prefix |
-| `api.guest_middleware`, `api.middleware` | `['api','throttle:20,1']`, `['api','auth']` | Middleware of the guest and the account routes |
+| `api.guest_middleware`, `api.middleware` | `['api','throttle:laranail-username']`, `['api','auth']` | Middleware of the guest and the account routes |
 
 There is no `model`, `column` or `store` key. The user model is `auth.providers.users.model`, the
 column is `usernameColumn()` on the model, and a custom store is bound in a provider: see

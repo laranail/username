@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * The adapter is tested against verbatim copies of the two authkit files it names. A copy that
+ * The adapter is tested against verbatim copies of the authkit files it names. A copy that
  * drifts from authkit's own would prove the adapter against a contract nobody ships.
  */
 it('keeps the authkit copies equal to authkit\'s own files', function (): void {
@@ -16,6 +16,7 @@ it('keeps the authkit copies equal to authkit\'s own files', function (): void {
     $pairs = [
         'Contracts/UsernameHistoryInterface.php' => 'UsernameHistoryInterface.php',
         'Events/UsernameChanged.php'             => 'UsernameChanged.php',
+        'Support/AccountKey.php'                 => 'AccountKey.php',
     ];
 
     foreach ($pairs as $theirs => $ours) {
@@ -23,7 +24,7 @@ it('keeps the authkit copies equal to authkit\'s own files', function (): void {
         expect(hash_file('sha256', __DIR__ . '/Fixtures/AuthKit/' . $ours))->toBe(hash_file('sha256', $checkout . '/src/' . $theirs));
     }
 
-    expect($pairs)->toHaveCount(2);
+    expect($pairs)->toHaveCount(3);
 });
 
 it('detects drift: a copy with one byte changed no longer matches', function (): void {
