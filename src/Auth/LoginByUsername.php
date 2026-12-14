@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Simtabi\Laranail\Username\Auth;
 
 use Closure;
+use Illuminate\Support\Str;
 use Illuminate\Http\Request;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Contracts\Hashing\Hasher;
@@ -61,6 +62,6 @@ final readonly class LoginByUsername
 
     private function decoy(): string
     {
-        return $this->hasher->make(bin2hex(random_bytes(16)));
+        return $this->hasher->make(Str::random(32));
     }
 }
