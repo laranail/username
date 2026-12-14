@@ -6,7 +6,7 @@ The package installs from the laranail VCS repositories and ships two migrations
 
 | Dimension | Supported |
 |---|---|
-| PHP | `^8.4.1 \|\| ^8.5` |
+| PHP | `^8.5` |
 | Laravel | `^13.0` |
 | `laranail/package-tools` | `^0.1.18` (the shared migration guard) |
 | Database | sqlite, mysql, pgsql |

@@ -54,7 +54,7 @@
         }
     ],
     "require": {
-        "php": "^8.4.1 || ^8.5",
+        "php": "^8.5",
         "illuminate/bus": "^13.0",
         "illuminate/contracts": "^13.0",
         "illuminate/database": "^13.0",

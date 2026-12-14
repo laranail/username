@@ -7,6 +7,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- **PHP floor raised to `^8.5`** (was `^8.4.1 || ^8.5`). The test matrix is now 8.5 (required) and 8.6 (informational), and the 8.4-only step that dropped `laranail/validation` is gone.
+
 ### Added
 
 - **Hardening and the rest of the gap list** (all on the existing tables plus two migrations):
