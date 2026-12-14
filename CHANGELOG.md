@@ -13,6 +13,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- A test that signs in through the real Laravel Fortify `/login` route with `LoginByUsername`, by current username and by email, and refuses a released handle. `laravel/fortify` is a `require-dev` dependency for it; the package itself still does not require it.
 - **Hardening and the rest of the gap list** (all on the existing tables plus two migrations):
   - **Lookalikes**: `NormalisationPolicy` and `ScriptsPolicy` on unicode profiles (invalid encoding, invisible characters, NFKC, mixed scripts), and a stored `skeleton` so a lookalike of a held or reserved handle is `Taken` or `Reserved` (`confusables.enabled`).
   - **Anti-enumeration**: the `laranail-username` rate limiter (`api.limits`), `api.min_response_ms` padding, and `suggest` on the availability endpoint.

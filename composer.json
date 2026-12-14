@@ -69,7 +69,9 @@
         "laranail/package-tools": "^0.1.18"
     },
     "require-dev": {
+        "laranail/validation": "^0.1",
         "larastan/larastan": "^3.9.3",
+        "laravel/fortify": "^1.43",
         "laravel/pint": "^1.30",
         "orchestra/testbench": "^11.0",
         "pestphp/pest": "^3.0 || ^4.4.5",
@@ -77,8 +79,7 @@
         "phpstan/extension-installer": "^1.4",
         "phpstan/phpstan": "^2.1",
         "rector/rector": "^2.5.8",
-        "roave/security-advisories": "dev-latest",
-        "laranail/validation": "^0.1"
+        "roave/security-advisories": "dev-latest"
     },
     "suggest": {
         "ext-intl": "Required for the NFKC normalisation check on profiles that allow non-ASCII letters.",
