@@ -14,6 +14,8 @@ use Simtabi\Laranail\Username\Auth\LoginByUsername;
 
 beforeEach(function (): void {
     config([
+        // The web group encrypts cookies. Older Testbench releases set no key, so generate one per run.
+        'app.key'          => 'base64:' . base64_encode(random_bytes(32)),
         'fortify.views'    => false,
         'fortify.guard'    => 'web',
         'fortify.username' => 'login',
