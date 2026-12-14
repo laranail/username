@@ -84,7 +84,8 @@
     "suggest": {
         "ext-intl": "Required for the NFKC normalisation check on profiles that allow non-ASCII letters.",
         "laranail/authkit": "^0.1 — set LARANAIL_USERNAME_AUTHKIT=true to answer authkit's username history from this package.",
-        "laranail/validation": "^0.1 — compose into the fluent username() builder as ->notReserved() and ->changeable()."
+        "laranail/validation": "^0.1 — compose into the fluent username() builder as ->notReserved() and ->changeable().",
+        "laravel/fortify": "^1.43 — LoginByUsername is the callback for Fortify::authenticateUsing()."
     },
     "autoload": {
         "psr-4": {
