@@ -13,5 +13,5 @@ uses(AssertsDocsConformance::class);
  * here instead of reporting a clean tree. Raise it when pages are added.
  */
 it('conforms to the docs standard', function (): void {
-    $this->assertDocsConformToStandard(dirname(__DIR__, 2), minimumPages: 32);
+    $this->assertDocsConformToStandard(dirname(__DIR__, 2), minimumPages: 33);
 });

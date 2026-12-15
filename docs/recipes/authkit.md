@@ -63,9 +63,9 @@ trait also archives on every change, so authkit's `usernames.history` flag does 
 
 ### Before you switch
 
-- **Existing history is not carried over.** An account with no state row has no cooldown until its next
-  change, and a handle authkit already holds in its own table stops being reserved. Copy the rows into
-  `username_histories` first if that matters; there is no command for it yet.
+- **Existing history is not carried over by switching.** An account with no state row has no cooldown until
+  its next change, and a handle authkit already holds in its own table stops being reserved. Run
+  `laranail::username.import-authkit --apply` first (below).
 - **Choose one set of windows.** Configure `laranail.username.*`; the equivalent authkit keys stop mattering.
 - **Listen to one `UsernameChanged`.** The two share a short name and live in different namespaces.
 
@@ -78,9 +78,12 @@ runs without authkit installed; `AuthKitDriftTest` compares them with a sibling 
 Before switching the adapter on, copy what authkit already holds so no handle is released by the switch:
 
 ```bash
-php artisan laranail::username.import-authkit --dry-run
-php artisan laranail::username.import-authkit
+php artisan laranail::username.import-authkit           # dry run, the default
+php artisan laranail::username.import-authkit --apply
 ```
+
+It keeps authkit's release instants, stamps a state row from each account's newest release so the cooldown
+carries over, and is safe to rerun; see [the command's page](../tools/import-authkit.md).
 
 The adapter path passes no incoming handle, so rows it records carry no lookalike skeleton; the import fills one.
 

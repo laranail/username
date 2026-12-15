@@ -222,19 +222,19 @@ it('copies authkit\'s history across, once, and says what it left behind', funct
         ['account_key' => hash('sha256', 'a deleted account'), 'username' => 'ghost', 'released_at' => $stamp],
     ]);
 
-    $this->artisan('laranail::username.import-authkit', ['--dry-run' => true])->expectsOutputToContain('Would copy 2 releases')->assertSuccessful();
+    $this->artisan('laranail::username.import-authkit')->expectsOutputToContain('Dry run: nothing was written')->assertSuccessful();
     expect(UsernameHistory::query()->count())->toBe(0);
 
-    $this->artisan('laranail::username.import-authkit')
-        ->expectsOutputToContain('Copied 2 releases for 1 account')
-        ->expectsOutputToContain('1 authkit row(s) belong to accounts that no longer exist')
+    $this->artisan('laranail::username.import-authkit', ['--apply' => true])
+        ->expectsOutputToContain('Imported from authkit.')
+        ->expectsOutputToContain('1 row(s) were not matched')
         ->assertSuccessful();
 
     expect($user->usernameHistory()->pluck('username')->sort()->values()->all())->toBe(['ama', 'yaw'])
         ->and(availabilityOf('ama'))->toBe(Availability::Available);
 
-    // Released a long time ago, so inside no window; with a recent one it would be reserved.
-    $this->artisan('laranail::username.import-authkit')->expectsOutputToContain('Copied 0 releases')->assertSuccessful();
+    // A second run writes nothing more.
+    $this->artisan('laranail::username.import-authkit', ['--apply' => true])->assertSuccessful();
     expect(UsernameHistory::query()->count())->toBe(2);
 });
 

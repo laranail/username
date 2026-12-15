@@ -40,7 +40,7 @@ PUT /api/username/me   {"username": "esi"}
 - **Taken and reserved are one answer.** `available: false` and no violation distinguishes them, so
   the endpoint is not a way to learn who released which handle.
 - **The guest routes are an enumeration oracle by nature.** Keep `guest_middleware` throttled, and
-  consider requiring a CAPTCHA in front of it.
+  put a challenge in front of it ([below](#putting-a-challenge-in-front-of-the-guest-routes)).
 - **No other account's data.** The `me` routes read the authenticated account only; there is no id
   in any path. Admin renames are a model call (`changeUsername($name, UsernameOrigin::Admin)`), not
   an endpoint.
@@ -55,6 +55,20 @@ only the write can detect (the cooldown, a race for the handle) comes back as th
 The controllers are thin: resolve, delegate, render. The logic is in `Api\Actions\*`, the input in
 `Api\Requests\*` (each with `toData()`), and the output in `Api\Resources\*`. Bind your own, or
 register your own routes against the same actions and leave `api.enabled` off.
+
+## Putting a challenge in front of the guest routes
+
+`api.guest_rules` adds validation rules to both guest routes, keyed by input field. With
+[laranail/captcha](https://github.com/laranail/captcha) installed:
+
+```php
+'api' => ['guest_rules' => ['captcha' => ['laranail_captcha']]],
+```
+
+The rule is implicit, so a request that omits the field fails rather than skipping the check. The
+package depends on no provider: any rule that Laravel's validator accepts works. The built-in fields
+(`username`, `suggest`, `name`, `email`, `count`) cannot be replaced from config. The account routes
+are not affected, since they sit behind `auth`.
 
 ## Anti-enumeration and suggestions
 

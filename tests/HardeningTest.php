@@ -110,3 +110,37 @@ it('reserves no route segment when the setting is off', function (): void {
     expect(violationCodes('pricing'))->toBe([])
         ->and(app(ReservedNames::class)->names())->not->toContain('pricing');
 });
+
+it('asks nothing more of a guest by default', function (): void {
+    expect(config('laranail.username.api.guest_rules'))->toBe([]);
+
+    $this->getJson('/api/username/availability?username=' . bin2hex(random_bytes(4)))->assertOk();
+});
+
+it('runs the configured guest rules on both guest routes, and refuses a request that omits the field', function (): void {
+    config()->set('laranail.username.api.guest_rules', ['challenge' => ['required', 'in:solved']]);
+
+    $handle = bin2hex(random_bytes(4));
+
+    $this->getJson('/api/username/availability?username=' . $handle)->assertStatus(422)->assertJsonValidationErrors('challenge');
+    $this->getJson('/api/username/availability?username=' . $handle . '&challenge=wrong')->assertStatus(422);
+    $this->getJson('/api/username/suggestions?name=Esi+Mensah')->assertStatus(422)->assertJsonValidationErrors('challenge');
+
+    // Controls: the same requests pass once the challenge is answered, so the rule is what refused them.
+    $this->getJson('/api/username/availability?username=' . $handle . '&challenge=solved')->assertOk();
+    $this->getJson('/api/username/suggestions?name=Esi+Mensah&challenge=solved')->assertOk();
+});
+
+it('does not let config replace a built-in guest field', function (): void {
+    config()->set('laranail.username.api.guest_rules', ['username' => ['nullable'], 'count' => ['prohibited']]);
+
+    $this->getJson('/api/username/availability')->assertStatus(422)->assertJsonValidationErrors('username');
+    $this->getJson('/api/username/suggestions?name=Esi&count=3')->assertOk();
+});
+
+it('leaves the account routes out of the guest rules', function (): void {
+    config()->set('laranail.username.api.guest_rules', ['challenge' => ['required']]);
+
+    $this->actingAs(User::create(['name' => 'Esi', 'email' => bin2hex(random_bytes(4)) . '@example.test', 'password' => bin2hex(random_bytes(8))]))
+        ->getJson('/api/username/me')->assertOk();
+});

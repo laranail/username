@@ -141,6 +141,9 @@ return [
      * everyone (null for no total). A scripted sweep from many addresses is bounded by `global`.
      * `min_response_ms` (capped at 5000) pads every availability answer to at least that long, so a fast answer
      * cannot say "taken"; 0 is off, because it holds a worker for the padding.
+     * `guest_rules`: extra validation rules for the guest routes, keyed by input field. Use it to put
+     * a challenge in front of the oracle, e.g. `['captcha' => ['laranail_captcha']]` with
+     * laranail/captcha installed. Empty by default; the built-in fields cannot be replaced.
      */
     'api' => [
         'enabled'          => env('LARANAIL_USERNAME_API', false),
@@ -148,6 +151,7 @@ return [
         'guest_middleware' => ['api', 'throttle:laranail-username'],
         'limits'           => ['per_ip' => 20, 'per_account' => 60, 'global' => null],
         'min_response_ms'  => 0,
+        'guest_rules'      => [],
         'middleware'       => ['api', 'auth'],
     ],
 
