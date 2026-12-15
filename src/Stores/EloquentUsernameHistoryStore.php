@@ -279,7 +279,7 @@ final class EloquentUsernameHistoryStore implements UsernameHistoryImport, Usern
         });
     }
 
-    public function planImport(Authenticatable $user, array $releases): UsernameImportPlan
+    public function planImport(Authenticatable $user, array $releases, ?CarbonImmutable $chosenAt = null): UsernameImportPlan
     {
         $held = [];
 
@@ -311,8 +311,9 @@ final class EloquentUsernameHistoryStore implements UsernameHistoryImport, Usern
         }
 
         // A state row is what carries the cooldown. One that exists is the package's own record and
-        // is never overwritten; one that is missing is stamped from the newest release.
-        $stateSetAt = $newest instanceof CarbonImmutable && ! $this->stateQuery($user)->exists() ? $newest : null;
+        // is never overwritten; one that is missing is stamped from when the handle was chosen, else from the newest release.
+        $chosen = $chosenAt ?? $newest;
+        $stateSetAt = $chosen instanceof CarbonImmutable && ! $this->stateQuery($user)->exists() ? $chosen : null;
 
         return new UsernameImportPlan($write, $present, $stateSetAt);
     }

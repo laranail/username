@@ -12,7 +12,7 @@ php artisan laranail::username.import-authkit --apply    # writes
 Per account, through `UsernameHistoryImport` on the shipped store, in one transaction:
 
 - **One release per authkit row**, with authkit's own `released_at`, so reserve windows keep running from when the handle was really released. `set_at` is the previous release's instant; the oldest has none. The origin is `chosen` on every row, as the adapter records authkit changes (authkit's only writer is the holder).
-- **A state row, when the account has none**, stamped from its newest release: that is when its current handle was chosen, so `changeAllowedAt` carries over. An existing state row is never replaced.
+- **A state row, when the account has none**, stamped with when its current handle was chosen, so `changeAllowedAt` carries over. The instant is the account's `username_set_at` when the column holds one, which is what authkit's own cooldown ran from, and otherwise the newest release. An account that never released a handle still keeps its cooldown. An existing state row is never replaced.
 - The tenant is stamped by the bound `TenantResolver`, as for any other write.
 
 No handle is invented. The current handle stays in the users table, and the state row holds no skeleton: run `backfill` afterwards to fill it. Nothing is pruned; `prune` applies `keep` afterwards.

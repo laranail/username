@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Simtabi\Laranail\Username\Commands;
 
 use Throwable;
+use DateTimeInterface;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -14,7 +15,6 @@ use Simtabi\Laranail\Username\Support\Username;
 use Simtabi\Laranail\Console\Tools\Commands\Command;
 use Simtabi\Laranail\Username\Support\UsernameOrigin;
 use Simtabi\Laranail\Username\Support\UsernameRelease;
-use Simtabi\Laranail\Username\Contracts\TenantResolver;
 use Simtabi\Laranail\Username\Contracts\UsernameHistoryStore;
 use Simtabi\Laranail\Username\Contracts\UsernameHistoryImport;
 use Simtabi\Laranail\Console\Tools\Commands\Concerns\SupportsNamespacedNames;
@@ -26,8 +26,9 @@ use Simtabi\Laranail\Console\Tools\Commands\Concerns\SupportsNamespacedNames;
  * **A dry run unless `--apply`.** The same planning code runs either way, so the counts agree.
  *
  * Per account it writes the released handles, each with its original instant, and, when the account
- * has no state row, one stamped from its newest release: that is when its current handle was chosen,
- * so the cooldown carries over. Every change is `Chosen`, as the adapter records them (authkit's
+ * has no state row, one stamped with when its current handle was chosen: authkit's `username_set_at`
+ * on the account when it holds one (what authkit's own cooldown ran from), else the newest release.
+ * Either way the cooldown carries over, including for an account that never released a handle. Every change is `Chosen`, as the adapter records them (authkit's
  * only writer is the holder). No handle is invented: the current handle stays in the users table
  * and a row with no readable handle or instant is skipped and counted.
  *
@@ -50,7 +51,7 @@ final class ImportAuthKitCommand extends Command
 
     protected $description = 'Copy laranail/authkit\'s username history into this package (a dry run unless --apply).';
 
-    public function handle(DatabaseManager $db, TenantResolver $tenants, UsernameHistoryStore $store): int
+    public function handle(DatabaseManager $db, UsernameHistoryStore $store): int
     {
         $keys = 'Simtabi\\Laranail\\AuthKit\\Support\\AccountKey';
         $apply = $this->option('apply') === true;
@@ -160,7 +161,7 @@ final class ImportAuthKitCommand extends Command
                             $setAt = $releasedAt;
                         }
 
-                        $plan = $store->planImport($user, $releases);
+                        $plan = $store->planImport($user, $releases, $this->chosenAt($user->getAttribute('username_set_at')));
                         $count['imported'] += count($plan->write);
                         $count['present'] += $plan->present;
                         $count['states'] += $plan->stateSetAt instanceof CarbonImmutable ? 1 : 0;
@@ -182,6 +183,12 @@ final class ImportAuthKitCommand extends Command
         $this->report($apply, $total, $count);
 
         return self::SUCCESS;
+    }
+
+    /** authkit's `username_set_at` on the account, when the column exists and holds a readable instant. */
+    private function chosenAt(mixed $value): ?CarbonImmutable
+    {
+        return is_string($value) || $value instanceof DateTimeInterface ? CarbonImmutable::make($value) : null;
     }
 
     /** @param array<string, int> $count */

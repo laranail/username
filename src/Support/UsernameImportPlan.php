@@ -12,7 +12,7 @@ use Carbon\CarbonImmutable;
  *
  * `write` holds the releases not yet archived, once each. `present` counts the ones that were
  * already archived or repeated in the input. `stateSetAt` is the instant to stamp on a state row
- * the account does not yet have (the newest release: the moment its current handle was chosen), or
+ * the account does not yet have (when its current handle was chosen: the source's own instant, else the newest release), or
  * null when the account already has a state row or there was nothing to import.
  */
 final readonly class UsernameImportPlan

@@ -189,3 +189,44 @@ it('refuses contradictory flags and a bad chunk size', function (): void {
     $this->artisan('laranail::username.import-authkit', ['--apply' => true, '--dry-run' => true])->assertFailed();
     $this->artisan('laranail::username.import-authkit', ['--chunk' => 0])->assertFailed();
 });
+
+it('carries the cooldown of an account that never released a handle, from username_set_at', function (): void {
+    Schema::table('users', fn (Blueprint $table) => $table->timestamp('username_set_at')->nullable());
+    $user = legacyAccount('a@example.com', 'kofi');
+    $none = legacyAccount('b@example.com', 'esi');
+    $at = now()->subDays(3)->startOfSecond();
+    DB::table('users')->where('id', $user->getKey())->update(['username_set_at' => $at]);
+
+    $this->artisan('laranail::username.import-authkit')->assertSuccessful();
+    expect(UsernameState::query()->count())->toBe(0);
+
+    $this->artisan('laranail::username.import-authkit', ['--apply' => true])->expectsOutputToContain('State rows created: 1')->assertSuccessful();
+
+    expect($user->usernameSnapshot()->setAt?->getTimestamp())->toBe($at->getTimestamp())
+        ->and($user->usernameSnapshot()->changeAllowedAt?->getTimestamp())->toBe($at->getTimestamp() + 30 * 86400)
+        ->and(UsernameState::query()->where('user_id', $none->getKey())->exists())->toBeFalse()
+        ->and(UsernameHistory::query()->count())->toBe(0);
+});
+
+it('prefers username_set_at to the newest release', function (): void {
+    Schema::table('users', fn (Blueprint $table) => $table->timestamp('username_set_at')->nullable());
+    $user = legacyAccount('a@example.com', 'kofi');
+    $at = now()->subDays(1)->startOfSecond();
+    DB::table('users')->where('id', $user->getKey())->update(['username_set_at' => $at]);
+    authkitRows($user, [['ama', now()->subDays(20)->getTimestamp()]]);
+
+    $this->artisan('laranail::username.import-authkit', ['--apply' => true])->assertSuccessful();
+
+    expect($user->usernameSnapshot()->setAt?->getTimestamp())->toBe($at->getTimestamp());
+});
+
+it('looks authkit\'s rows up by account key for each chunk, never by reading the whole table', function (): void {
+    $user = legacyAccount('a@example.com', 'kofi');
+    authkitRows($user, [['ama', now()->subDays(5)->getTimestamp()]]);
+    DB::enableQueryLog();
+
+    $this->artisan('laranail::username.import-authkit')->assertSuccessful();
+
+    $reads = collect(DB::getQueryLog())->pluck('query')->filter(fn ($q) => str_contains($q, 'from "authkit_username_history"') && str_contains($q, 'account_key'));
+    expect($reads)->not->toBeEmpty()->and($reads->every(fn ($q) => str_contains($q, '"account_key" in')))->toBeTrue();
+});

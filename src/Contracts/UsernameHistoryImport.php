@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Simtabi\Laranail\Username\Contracts;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Simtabi\Laranail\Username\Support\UsernameRelease;
 use Simtabi\Laranail\Username\Support\UsernameImportPlan;
@@ -23,8 +24,10 @@ interface UsernameHistoryImport
      * archived (same handle, same instant) or repeated in the input is counted, not planned.
      *
      * @param list<UsernameRelease> $releases normalised handles, oldest first
+     * @param ?CarbonImmutable $chosenAt when the current handle was chosen, if the source knows it;
+     *                                   without it the newest release stands in
      */
-    public function planImport(Authenticatable $user, array $releases): UsernameImportPlan;
+    public function planImport(Authenticatable $user, array $releases, ?CarbonImmutable $chosenAt = null): UsernameImportPlan;
 
     /**
      * Write a plan from `planImport()` as one transaction: the releases, and the state row when the
