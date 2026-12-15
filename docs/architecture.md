@@ -1,7 +1,7 @@
 # Architecture
 
 Small package, six deliberate shapes. It is the username counterpart of
-[`laranail/password-history`](https://github.com/laranail/password-history) and deliberately keeps its
+[`laranail/password`](https://github.com/laranail/password) and deliberately keeps its
 shape, so a developer who knows one knows the other; the differences below are the ones a username
 forces.
 

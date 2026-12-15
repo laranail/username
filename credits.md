@@ -2,7 +2,7 @@
 
 ## Prior art
 
-- [`laranail/password-history`](https://github.com/laranail/password-history) is the shape this
+- [`laranail/password`](https://github.com/laranail/password) is the shape this
   package follows (model, trait, store contract, state table, prune command, migration guard), and
   where a decision here differs from it, [architecture](docs/architecture.md) says why.
 - [`laranail/authkit`](https://github.com/laranail/authkit) already keeps a username history of its

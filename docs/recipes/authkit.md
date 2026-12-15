@@ -2,7 +2,7 @@
 
 `laranail/authkit` keeps its own username history by default, behind `UsernameHistoryInterface`, in its own
 table. This package covers the same ground as a standalone, store-backed package, the way
-`laranail/password-history` does for passwords, and ships an adapter that puts it behind that interface.
+`laranail/password` does for passwords, and ships an adapter that puts it behind that interface.
 
 ## The two are not the same shape, so read this before switching
 

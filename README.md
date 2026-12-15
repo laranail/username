@@ -8,7 +8,7 @@
 
 > Everything an account's username needs: a configurable builder with policies and named profiles, generation in several styles, availability checks, history and tracking with a reserve window and a change cooldown, events, hooks, alerts and an optional REST API, all as one trait on your user model.
 
-Targets PHP `^8.5` on Laravel `^13`. No dependencies beyond `illuminate/*` and the laranail foundation. Counterpart of [`laranail/password-history`](https://github.com/laranail/password-history).
+Targets PHP `^8.5` on Laravel `^13`. No dependencies beyond `illuminate/*` and the laranail foundation. Counterpart of [`laranail/password`](https://github.com/laranail/password).
 
 ## Install
 
@@ -113,7 +113,7 @@ policy errors and the API **never name a reserved word or another account**, and
 
 ## Sister packages
 
-- [`laranail/password-history`](https://github.com/laranail/password-history) — the same idea for passwords
+- [`laranail/password`](https://github.com/laranail/password) — the same idea for passwords
 - [`laranail/authkit`](https://github.com/laranail/authkit) — the authentication stack with its own username history behind an interface
 - [`laranail/validation`](https://github.com/laranail/validation) — the fluent rule builder both compose into
 
