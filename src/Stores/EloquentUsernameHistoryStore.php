@@ -281,17 +281,7 @@ final class EloquentUsernameHistoryStore implements UsernameHistoryImport, Usern
 
     public function planImport(Authenticatable $user, array $releases, ?CarbonImmutable $chosenAt = null): UsernameImportPlan
     {
-        $held = [];
-
-        foreach ($this->query($user)->get(['username', 'released_at']) as $row) {
-            $username = $row->getAttribute('username');
-            $at = $this->time($row->getAttribute('released_at'));
-
-            if (is_string($username) && $at instanceof CarbonImmutable) {
-                $held[$this->releaseKey($username, $at)] = true;
-            }
-        }
-
+        $held = $this->heldReleaseKeys($user);
         $write = [];
         $present = 0;
         $newest = null;
@@ -311,7 +301,8 @@ final class EloquentUsernameHistoryStore implements UsernameHistoryImport, Usern
         }
 
         // A state row is what carries the cooldown. One that exists is the package's own record and
-        // is never overwritten; one that is missing is stamped from when the handle was chosen, else from the newest release.
+        // is never overwritten; one that is missing is stamped from when the handle was chosen,
+        // else from the newest release.
         $chosen = $chosenAt ?? $newest;
         $stateSetAt = $chosen instanceof CarbonImmutable && ! $this->stateQuery($user)->exists() ? $chosen : null;
 
@@ -462,6 +453,28 @@ final class EloquentUsernameHistoryStore implements UsernameHistoryImport, Usern
         // Against now() rather than the Carbon instance's own clock, so a test that travels in time and
         // the framework's Date facade see the same present as every other query here.
         return $allowed->greaterThan(now()) ? $allowed : null;
+    }
+
+    /**
+     * The account's archived releases as `releaseKey()` values, for telling a release already held
+     * from one still to write.
+     *
+     * @return array<string, true>
+     */
+    private function heldReleaseKeys(Authenticatable $user): array
+    {
+        $held = [];
+
+        foreach ($this->query($user)->get(['username', 'released_at']) as $row) {
+            $username = $row->getAttribute('username');
+            $at = $this->time($row->getAttribute('released_at'));
+
+            if (is_string($username) && $at instanceof CarbonImmutable) {
+                $held[$this->releaseKey($username, $at)] = true;
+            }
+        }
+
+        return $held;
     }
 
     private function releaseKey(string $username, CarbonImmutable $at): string
