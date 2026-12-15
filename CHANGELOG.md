@@ -20,6 +20,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **`laranail::username.import-authkit` carries cooldowns as well as history.** It is now a dry run unless `--apply` (`--dry-run` is still accepted), reads accounts in chunks and resumes with `--after`, stamps a state row from each account's newest release so the cooldown carries over, and reports counts against authkit's table size. Writes go through the new optional `UsernameHistoryImport` capability on the shipped store, which keeps original release instants. Behaviour change: the bare command no longer writes.
 - A test that signs in through the real Laravel Fortify `/login` route with `LoginByUsername`, by current username and by email, and refuses a released handle. `laravel/fortify` is a `require-dev` dependency for it; the package itself still does not require it.
 - **Hardening and the rest of the gap list** (all on the existing tables plus two migrations):
   - **Lookalikes**: `NormalisationPolicy` and `ScriptsPolicy` on unicode profiles (invalid encoding, invisible characters, NFKC, mixed scripts), and a stored `skeleton` so a lookalike of a held or reserved handle is `Taken` or `Reserved` (`confusables.enabled`).

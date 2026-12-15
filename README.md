@@ -104,6 +104,7 @@ policy errors and the API **never name a reserved word or another account**, and
 - [Lookalikes and invisible characters](docs/tools/confusables.md) — NFKC, mixed scripts, the skeleton check
 - [Claims and deletion holds](docs/tools/claims-and-holds.md) — a vetted account holds a reserved name; deleted handles stay reserved
 - [Artisan commands](docs/tools/commands.md) — `check`, `backfill`, `import-authkit`, `claim`, `release`
+- [`laranail::username.import-authkit`](docs/tools/import-authkit.md) — copy authkit's history in, keeping cooldowns
 - [`laranail::username.prune`](docs/tools/prune.md) — the schedulable keep-N sweep
 - [Rollback](docs/tools/rollback.md) — why `migrate:rollback` refuses outside development
 

@@ -18,10 +18,12 @@ use Simtabi\Laranail\Username\Support\UsernameRelease;
 use Simtabi\Laranail\Username\Contracts\TenantResolver;
 use Simtabi\Laranail\Username\Support\UsernameSnapshot;
 use Simtabi\Laranail\Username\Availability\Availability;
+use Simtabi\Laranail\Username\Support\UsernameImportPlan;
 use Simtabi\Laranail\Username\Contracts\UsernameStateStore;
 use Simtabi\Laranail\Username\Support\UsernameChangeContext;
 use Simtabi\Laranail\Username\Contracts\UsernameHistoryStore;
 use Simtabi\Laranail\Username\Contracts\UsernameReservations;
+use Simtabi\Laranail\Username\Contracts\UsernameHistoryImport;
 use Simtabi\Laranail\Username\Contracts\UsernameHistoryTenancy;
 
 /**
@@ -35,7 +37,7 @@ use Simtabi\Laranail\Username\Contracts\UsernameHistoryTenancy;
  * `heldByAnother()`, which asks about OTHER accounts' rows and must stay inside the asker's tenant,
  * because the same handle in two tenants belongs to two people.
  */
-final class EloquentUsernameHistoryStore implements UsernameHistoryStore, UsernameHistoryTenancy, UsernameReservations, UsernameStateStore
+final class EloquentUsernameHistoryStore implements UsernameHistoryImport, UsernameHistoryStore, UsernameHistoryTenancy, UsernameReservations, UsernameStateStore
 {
     public function __construct(private readonly TenantResolver $tenants) {}
 
@@ -277,6 +279,78 @@ final class EloquentUsernameHistoryStore implements UsernameHistoryStore, Userna
         });
     }
 
+    public function planImport(Authenticatable $user, array $releases): UsernameImportPlan
+    {
+        $held = [];
+
+        foreach ($this->query($user)->get(['username', 'released_at']) as $row) {
+            $username = $row->getAttribute('username');
+            $at = $this->time($row->getAttribute('released_at'));
+
+            if (is_string($username) && $at instanceof CarbonImmutable) {
+                $held[$this->releaseKey($username, $at)] = true;
+            }
+        }
+
+        $write = [];
+        $present = 0;
+        $newest = null;
+
+        foreach ($releases as $release) {
+            $key = $this->releaseKey($release->username, $release->releasedAt);
+            $newest = $newest instanceof CarbonImmutable && $newest->greaterThanOrEqualTo($release->releasedAt) ? $newest : $release->releasedAt;
+
+            if (isset($held[$key])) {
+                $present++;
+
+                continue;
+            }
+
+            $held[$key] = true;
+            $write[] = $release;
+        }
+
+        // A state row is what carries the cooldown. One that exists is the package's own record and
+        // is never overwritten; one that is missing is stamped from the newest release.
+        $stateSetAt = $newest instanceof CarbonImmutable && ! $this->stateQuery($user)->exists() ? $newest : null;
+
+        return new UsernameImportPlan($write, $present, $stateSetAt);
+    }
+
+    public function applyImport(Authenticatable $user, UsernameImportPlan $plan): void
+    {
+        $tenant = $this->tenants->currentTenantId($user);
+
+        UsernameState::query()->getConnection()->transaction(function () use ($user, $plan, $tenant): void {
+            foreach ($plan->write as $release) {
+                (new UsernameHistory([
+                    'user_type'   => $this->morphType($user),
+                    'user_id'     => $user->getAuthIdentifier(),
+                    'username'    => $release->username,
+                    'set_at'      => $release->setAt,
+                    'origin'      => $release->origin?->value,
+                    'tenant_id'   => $tenant,
+                    'released_at' => $release->releasedAt,
+                    'skeleton'    => $this->skeleton($release->username),
+                ]))->save();
+            }
+
+            if ($plan->stateSetAt instanceof CarbonImmutable) {
+                // insertOrIgnore against unique(user_type, user_id): a state row written since the
+                // plan was made stays as it is.
+                UsernameState::query()->insertOrIgnore([[
+                    'user_type'  => $this->morphType($user),
+                    'user_id'    => $user->getAuthIdentifier(),
+                    'tenant_id'  => $tenant,
+                    'set_at'     => $plan->stateSetAt,
+                    'origin'     => UsernameOrigin::Chosen->value,
+                    'created_at' => $plan->stateSetAt,
+                    'updated_at' => $plan->stateSetAt,
+                ]]);
+            }
+        });
+    }
+
     public function requireChange(Authenticatable $user, string $reason): bool
     {
         $state = $this->state($user);
@@ -387,6 +461,11 @@ final class EloquentUsernameHistoryStore implements UsernameHistoryStore, Userna
         // Against now() rather than the Carbon instance's own clock, so a test that travels in time and
         // the framework's Date facade see the same present as every other query here.
         return $allowed->greaterThan(now()) ? $allowed : null;
+    }
+
+    private function releaseKey(string $username, CarbonImmutable $at): string
+    {
+        return $username . '|' . $at->getTimestamp();
     }
 
     private function state(Authenticatable $user): ?UsernameState
