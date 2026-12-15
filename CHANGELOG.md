@@ -9,6 +9,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The counterpart package this one is modelled on is now `laranail/password`.
+  `laranail/password-history` was merged into it, so the links in the README, the credits and
+  the architecture notes point at the repository that exists rather than one that is being
+  retired. Nothing in this package's behaviour changes.
+
+### Changed
+
 - **PHP floor raised to `^8.5`** (was `^8.4.1 || ^8.5`). The test matrix is now 8.5 (required) and 8.6 (informational), and the 8.4-only step that dropped `laranail/validation` is gone.
 
 ### Added

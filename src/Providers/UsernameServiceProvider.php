@@ -296,7 +296,7 @@ class UsernameServiceProvider extends PackageServiceProvider
     /**
      * Refuse a destructive migration step outside the environments that rebuild their schema.
      *
-     * The rules live in `laranail/package-tools` and are shared with authkit and password-history,
+     * The rules live in `laranail/package-tools` and are shared with authkit and the password package,
      * so this supplies only what names this package in a refusal. The listener claims every
      * migration under this package's own directory, so the migrations carry no guard call.
      */
