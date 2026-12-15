@@ -23,7 +23,10 @@ beforeEach(function (): void {
         $table->id();
         $table->string('account_key');
         $table->string('username');
-        $table->unsignedBigInteger('released_at');
+        // authkit's own column is an unsigned integer, which MySQL and PostgreSQL will not let a test fill
+        // with text. A string column holds the same epoch seconds and lets the unreadable-time case run
+        // on every driver rather than only on SQLite's lenient typing.
+        $table->string('released_at', 32);
     });
 });
 
@@ -227,6 +230,6 @@ it('looks authkit\'s rows up by account key for each chunk, never by reading the
 
     $this->artisan('laranail::username.import-authkit')->assertSuccessful();
 
-    $reads = collect(DB::getQueryLog())->pluck('query')->filter(fn ($q) => str_contains($q, 'from "authkit_username_history"') && str_contains($q, 'account_key'));
-    expect($reads)->not->toBeEmpty()->and($reads->every(fn ($q) => str_contains($q, '"account_key" in')))->toBeTrue();
+    $reads = collect(DB::getQueryLog())->pluck('query')->filter(fn ($q) => preg_match('/from [`"]authkit_username_history[`"]/', $q) === 1 && str_contains($q, 'account_key'));
+    expect($reads)->not->toBeEmpty()->and($reads->every(fn ($q) => preg_match('/[`"]account_key[`"] in/', $q) === 1))->toBeTrue();
 });
